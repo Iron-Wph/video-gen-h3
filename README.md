@@ -1,117 +1,117 @@
 # ComfyUI-MiniMaxH3-API
 
-[English](./README.md) | [中文](./README_CN.md)
+[English](./README_EN.md) | [中文](./README.md)
 
-Direct API integration for [MiniMax H3](https://www.minimax.io/blog/minimax-h3) video generation in [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
+[MiniMax H3](https://www.minimax.io/blog/minimax-h3) 视频生成 API 的 [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 自定义节点。
 
-This custom node pack lets you generate videos through the MiniMax H3 API directly from ComfyUI workflows. It supports text-to-video, first-last-frame-to-video, and reference-to-video (images, videos, audio) generation modes. Both tensor-based and URL-based input nodes are provided, so you can either load local files or pass public URLs without uploading.
+本节点包让你可以直接在 ComfyUI 工作流中通过 MiniMax H3 API 生成视频。支持文生视频、首尾帧生视频、以及引用生视频（图片、视频、音频）三种生成模式。同时提供 tensor 输入和 URL 输入两种节点，你可以选择加载本地文件或直接传入公开 URL 而无需上传。
 
-## Tested Environment
+## 测试环境
 
-| Component | Version |
-|-----------|---------|
+| 组件 | 版本 |
+|------|------|
 | Python | 3.12.12 |
 | ComfyUI | 0.30.0 |
 
-## Nodes
+## 节点列表
 
-All nodes are in the `MiniMaxH3/Direct` category.
+所有节点位于 `MiniMaxH3/Direct` 分类下。
 
-| Node | Display Name | Description |
-|------|-------------|-------------|
-| `MiniMaxH3KeyNode` | MiniMax H3 API Key | Stores the API base URL and bearer token. Connect its output to any generation node. |
-| `MiniMaxH3TextToVideoNode` | MiniMax H3 Text to Video | Generate video from a text prompt. |
-| `MiniMaxH3FirstLastFrameNode` | MiniMax H3 First-Last-Frame to Video | Generate video from a first frame image (tensor) and an optional last frame image (tensor). |
-| `MiniMaxH3FirstLastFrameURLNode` | MiniMax H3 First-Last-Frame (URL) to Video | Same as above, but accepts image URLs instead of tensors. Supports public URLs, `mm_file://{file_id}`, or data URIs. |
-| `MiniMaxH3ReferenceToVideoNode` | MiniMax H3 Reference to Video | Generate video conditioned on reference images, videos, and audio (tensors). Up to 9 images, 3 videos, 3 audio clips. |
-| `MiniMaxH3ReferenceToVideoURLNode` | MiniMax H3 Reference (URL) to Video | Same as above, but accepts URLs as multiline text (one URL per line). No upload needed. |
+| 节点 | 显示名称 | 说明 |
+|------|---------|------|
+| `MiniMaxH3KeyNode` | MiniMax H3 API Key | 存储 API base URL 和 bearer token，将输出连接到任意生成节点。 |
+| `MiniMaxH3TextToVideoNode` | MiniMax H3 Text to Video | 通过文本提示词生成视频。 |
+| `MiniMaxH3FirstLastFrameNode` | MiniMax H3 First-Last-Frame to Video | 通过首帧图片（tensor）和可选的尾帧图片（tensor）生成视频。 |
+| `MiniMaxH3FirstLastFrameURLNode` | MiniMax H3 First-Last-Frame (URL) to Video | 同上，但接受图片 URL 而非 tensor。支持公开 URL、`mm_file://{file_id}` 或 data URI。 |
+| `MiniMaxH3ReferenceToVideoNode` | MiniMax H3 Reference to Video | 通过引用图片、视频和音频（tensor）生成视频。最多 9 张图片、3 个视频、3 段音频。 |
+| `MiniMaxH3ReferenceToVideoURLNode` | MiniMax H3 Reference (URL) to Video | 同上，但接受 URL 多行文本输入（每行一个 URL），无需上传。 |
 
-## Installation
+## 安装方法
 
-### Option A: Manual install
+### 方式一：手动安装
 
-1. Clone this repo into your ComfyUI `custom_nodes` directory:
+1. 将本仓库克隆到 ComfyUI 的 `custom_nodes` 目录：
 
 ```bash
 cd ComfyUI/custom_nodes
 git clone https://github.com/meta-sota/ComfyUI-MiniMaxH3-API.git
 ```
 
-2. Install dependencies:
+2. 安装依赖：
 
 ```bash
 cd ComfyUI-MiniMaxH3-API
 pip install -r requirements.txt
 ```
 
-3. Restart ComfyUI.
+3. 重启 ComfyUI。
 
-### Option B: Via ComfyUI-Manager
+### 方式二：通过 ComfyUI-Manager 安装
 
-1. Open ComfyUI-Manager in the ComfyUI interface.
-2. Go to **Install via Git URL**.
-3. Paste: `https://github.com/meta-sota/ComfyUI-MiniMaxH3-API.git`
-4. Click Install, then restart ComfyUI.
+1. 在 ComfyUI 界面中打开 ComfyUI-Manager。
+2. 点击 **Install via Git URL**。
+3. 输入：`https://github.com/meta-sota/ComfyUI-MiniMaxH3-API.git`
+4. 点击安装，然后重启 ComfyUI。
 
-## Example Workflows
+## 示例工作流
 
-Five example workflows are included in the `workflows/` directory and are also available in ComfyUI's workflow templates menu after installation.
+安装后可在 ComfyUI 的工作流模板菜单中找到以下 5 个示例工作流，也可在 `workflows/` 目录中查看。
 
-| Workflow | Mode | Input Type | Description |
-|----------|------|-----------|-------------|
-| `minimax_h3_direct_t2v` | Text to Video | - | Generate video from a text prompt. |
-| `minimax_h3_direct_i2v` | First-Last-Frame | Tensor | Load local images as first/last frames. |
-| `minimax_h3_direct_i2v_url` | First-Last-Frame | URL | Pass image URLs directly, no upload needed. |
-| `minimax_h3_direct_r2v` | Reference to Video | Tensor | Load local images, videos, and audio as references. |
-| `minimax_h3_direct_r2v_url` | Reference to Video | URL | Pass reference image/video/audio URLs as multiline text. |
+| 工作流 | 模式 | 输入方式 | 说明 |
+|--------|------|---------|------|
+| `minimax_h3_direct_t2v` | 文生视频 | - | 通过文本提示词生成视频。 |
+| `minimax_h3_direct_i2v` | 首尾帧生视频 | Tensor | 加载本地图片作为首帧/尾帧。 |
+| `minimax_h3_direct_i2v_url` | 首尾帧生视频 | URL | 直接传入图片 URL，无需上传。 |
+| `minimax_h3_direct_r2v` | 引用生视频 | Tensor | 加载本地图片、视频和音频作为引用素材。 |
+| `minimax_h3_direct_r2v_url` | 引用生视频 | URL | 以多行文本形式传入引用图片/视频/音频的 URL。 |
 
-## API Configuration
+## API 配置
 
-### Setting up credentials
+### 配置凭据
 
-Add a **MiniMax H3 API Key** node to your workflow and fill in:
+在工作流中添加 **MiniMax H3 API Key** 节点，填写：
 
-- **base_url**: The base URL of your MiniMax H3 compatible API endpoint (without trailing slash).
-- **token**: Your bearer token for the Authorization header.
+- **base_url**：你的 MiniMax H3 兼容 API 端点的 base URL（不含尾部斜杠）。
+- **token**：用于 Authorization 请求头的 bearer token。
 
-### API endpoints used
+### 使用的 API 端点
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/v1/files/upload` | Upload image/video/audio files (used by tensor-based nodes). |
-| POST | `/v2/video_generation` | Create a video generation task. |
-| GET | `/v2/query/video_generation/{task_id}` | Poll task status until the video is ready. |
+| 方法 | 路径 | 用途 |
+|------|------|------|
+| POST | `/v1/files/upload` | 上传图片/视频/音频文件（tensor 节点使用）。 |
+| POST | `/v2/video_generation` | 创建视频生成任务。 |
+| GET | `/v2/query/video_generation/{task_id}` | 轮询任务状态，直到视频生成完成。 |
 
-### Compatible API platforms
+### 兼容的 API 平台
 
-The `base_url` in the API Key node can be set to **any platform that implements the MiniMax H3 API specification**, not just the official MiniMax endpoint. This includes:
+API Key 节点中的 `base_url` 可以设置为**任何实现了 MiniMax H3 API 规范的平台**，不仅限于 MiniMax 官方端点。包括：
 
-- **Official MiniMax API**: `https://api.minimaxi.com`
-- **Third-party proxy services**: Any service that proxies MiniMax H3 API calls.
-- **Self-hosted compatible endpoints**: Your own server that implements the same API interface.
+- **MiniMax 官方 API**：`https://api.minimaxi.com`
+- **第三方代理服务**：任何代理 MiniMax H3 API 调用的服务。
+- **自建兼容端点**：你自己实现的兼容 API 接口的服务器。
 
-Simply replace the `base_url` and `token` with the values provided by your chosen platform.
+只需将 `base_url` 和 `token` 替换为你所用平台提供的值即可。
 
-### Getting an API key
+### 获取 API Key
 
-1. Register at [MiniMax Platform](https://platform.minimaxi.com).
-2. Create an API key in the dashboard.
-3. Use the platform's base URL and your API key in the ComfyUI node.
+1. 在 [MiniMax 开放平台](https://platform.minimaxi.com)注册账号。
+2. 在控制台创建 API Key。
+3. 将平台的 base URL 和你的 API Key 填入 ComfyUI 节点。
 
-## Usage Tips
+## 使用提示
 
-- **URL nodes** skip the file upload step entirely. Use them when your references are already hosted on a public URL or when you have `mm_file://{file_id}` references from a prior upload.
-- **Reference numbering**: In the prompt, refer to references by their type and order: `Image 1`, `Image 2`, `Video 1`, `Audio 1`, etc. The numbering is per-type and follows the order you provide them.
-- **URL format for multiline inputs**: One URL per line. Empty lines are ignored. Up to 9 image URLs, 3 video URLs, and 3 audio URLs.
-- **Resolution and duration**: Available options are `768P` / `2K` for resolution and 5-15 seconds for duration. Check the MiniMax H3 API docs for any platform-specific limits.
+- **URL 节点**完全跳过文件上传步骤。当你的引用素材已托管在公开 URL 上，或已有 `mm_file://{file_id}` 引用时，使用 URL 节点更方便。
+- **引用编号**：在 prompt 中按类型和顺序引用素材：`Image 1`、`Image 2`、`Video 1`、`Audio 1` 等。编号按类型独立计数，顺序与你的输入顺序一致。
+- **多行 URL 格式**：每行一个 URL，空行会被忽略。最多 9 个图片 URL、3 个视频 URL、3 个音频 URL。
+- **分辨率和时长**：分辨率可选 `768P` / `2K`，时长 5-15 秒。具体限制请查阅各平台的 MiniMax H3 API 文档。
 
-## Links
+## 相关链接
 
-- [MiniMax H3 Blog](https://www.minimax.io/blog/minimax-h3)
-- [MiniMax Platform](https://platform.minimaxi.com)
+- [MiniMax H3 博客](https://www.minimax.io/blog/minimax-h3)
+- [MiniMax 开放平台](https://platform.minimaxi.com)
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
 - [ComfyUI-Manager](https://github.com/ltdrdata/ComfyUI-Manager)
 
-## License
+## 开源协议
 
 MIT
