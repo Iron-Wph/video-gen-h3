@@ -1,5 +1,5 @@
 [project]
-name = "comfyui-minimaxh3-api"
+name = "minimaxh3-direct"
 description = "Direct API integration for MiniMax H3 video generation in ComfyUI"
 version = "1.0.0"
 requires-python = ">=3.10"
@@ -11,8 +11,9 @@ classifiers = [
 ]
 
 [project.urls]
-repository = "https://github.com/meta-sota/ComfyUI-MiniMaxH3-API"
+Repository = "https://github.com/meta-sota/ComfyUI-MiniMaxH3-API"
 
 [tool.comfy]
-publisher_id = ""
-display_name = "MiniMax H3 Direct"
+PublisherId = "miaodl"
+DisplayName = "MiniMax H3 Direct"
+requires-comfyui = ">=1.0.0"

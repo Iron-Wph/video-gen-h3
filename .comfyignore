@@ -1,0 +1,5 @@
+# Development-only files excluded from registry archive
+workflows/
+*.swp
+.pyproject.toml.swp
+README_EN.md
