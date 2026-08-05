@@ -4,6 +4,8 @@
 
 Direct API integration for [MiniMax H3](https://www.minimax.io/blog/minimax-h3) video generation in [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
 
+> **Recommended: pair with the [metaso.cn](https://metaso.cn/minimax-h3) third-party API** -- same model and specs at **50% off** the [official MiniMax](https://platform.minimaxi.com) price (768P 0.19 CNY/s, 2K 0.29 CNY/s), pay-as-you-go, no annual membership. See [API Configuration](#api-configuration) below.
+
 This custom node pack lets you generate videos through the MiniMax H3 API directly from ComfyUI workflows. It supports text-to-video, first-last-frame-to-video, and reference-to-video (images, videos, audio) generation modes. Both tensor-based and URL-based input nodes are provided, so you can either load local files or pass public URLs without uploading.
 
 ## Tested Environment
@@ -67,6 +69,42 @@ Five example workflows are included in the `workflows/` directory and are also a
 
 ## API Configuration
 
+### Recommended: use metaso.cn (50% off, no annual membership)
+
+This node pack is recommended for use with the MiniMax H3 third-party API from [metaso.cn](https://metaso.cn/minimax-h3) -- same model and specs at **50% off** the [official MiniMax](https://platform.minimaxi.com) price (768P 0.19 CNY/s, 2K 0.29 CNY/s), pay-as-you-go, no annual membership. Both 768P and 2K are available for direct generation.
+
+Fill in the **MiniMax H3 API Key** node with:
+
+- **base_url**: `https://metaso.cn/api/minimax`
+- **token**: Obtain it from [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3) after registering and purchasing credits. It starts with `mk-`.
+
+#### Calling the API directly (optional)
+
+You can also verify the API works without ComfyUI, using curl:
+
+```bash
+curl --request POST \
+  --url https://metaso.cn/api/minimax/v2/video_generation \
+  --header 'Authorization: Bearer mk-YOUR_TOKEN_HERE' \
+  --header 'Content-Type: application/json' \
+  --data '
+{
+  "model": "MiniMax-H3",
+  "content": [
+    {
+      "type": "text",
+      "text": "史诗级太空歌剧院线预告：女舰长独自站在巨大观景窗前，最后一支舰队正在集结并跃迁离去，强光爆闪、舰桥震动，她被留在原地。"
+    }
+  ],
+  "resolution": "2K",
+  "duration": 5,
+  "ratio": "16:9"
+}
+'
+```
+
+> Replace `mk-YOUR_TOKEN_HERE` with the token you registered and purchased at [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3).
+
 ### Setting up credentials
 
 Add a **MiniMax H3 API Key** node to your workflow and fill in:
@@ -84,19 +122,19 @@ Add a **MiniMax H3 API Key** node to your workflow and fill in:
 
 ### Compatible API platforms
 
-The `base_url` in the API Key node can be set to **any platform that implements the MiniMax H3 API specification**, not just the official MiniMax endpoint. This includes:
+The `base_url` in the API Key node can be set to **any platform that implements the MiniMax H3 API specification**. Recommended options:
 
+- **[metaso.cn](https://metaso.cn/minimax-h3) (recommended)**: `https://metaso.cn/api/minimax` -- 50% off the official MiniMax price, 768P 0.19 CNY/s, 2K 0.29 CNY/s, pay-as-you-go, no annual membership.
 - **Official MiniMax API**: `https://api.minimaxi.com`
-- **Third-party proxy services**: Any service that proxies MiniMax H3 API calls.
 - **Self-hosted compatible endpoints**: Your own server that implements the same API interface.
 
 Simply replace the `base_url` and `token` with the values provided by your chosen platform.
 
 ### Getting an API key
 
-1. Register at [MiniMax Platform](https://platform.minimaxi.com).
-2. Create an API key in the dashboard.
-3. Use the platform's base URL and your API key in the ComfyUI node.
+**Recommended**: Register at [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3), purchase credits, and obtain an API key starting with `mk-`.
+
+Alternatively, create an API key on the [official MiniMax platform](https://platform.minimaxi.com) and fill in the platform base URL and key in the ComfyUI node.
 
 ## Usage Tips
 
@@ -107,6 +145,7 @@ Simply replace the `base_url` and `token` with the values provided by your chose
 
 ## Links
 
+- [metaso.cn MiniMax H3 (recommended third-party API)](https://metaso.cn/minimax-h3)
 - [MiniMax H3 Blog](https://www.minimax.io/blog/minimax-h3)
 - [MiniMax Platform](https://platform.minimaxi.com)
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI)

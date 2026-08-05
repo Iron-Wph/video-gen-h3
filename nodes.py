@@ -71,7 +71,7 @@ class MiniMaxH3KeyNode(IO.ComfyNode):
             inputs=[
                 IO.String.Input(
                     "base_url",
-                    default="https://api.minimaxi.chat",
+                    default="https://metaso.cn/api/minimax",
                     tooltip="Base URL of your MiniMax H3 service, without a trailing slash.",
                 ),
                 IO.String.Input(

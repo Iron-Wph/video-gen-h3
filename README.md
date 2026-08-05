@@ -4,6 +4,8 @@
 
 [MiniMax H3](https://www.minimax.io/blog/minimax-h3) 视频生成 API 的 [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 自定义节点。
 
+> **推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 第三方 API**：同模型同规格，[MiniMax 官方](https://platform.minimaxi.com)价 **5 折**（768P 0.19 元/秒、2K 0.29 元/秒），随充随用、无需年会员。详见下文 [API 配置](#api-配置)。
+
 本节点包让你可以直接在 ComfyUI 工作流中通过 MiniMax H3 API 生成视频。支持文生视频、首尾帧生视频、以及引用生视频（图片、视频、音频）三种生成模式。同时提供 tensor 输入和 URL 输入两种节点，你可以选择加载本地文件或直接传入公开 URL 而无需上传。
 
 ## 测试环境
@@ -67,6 +69,42 @@ pip install -r requirements.txt
 
 ## API 配置
 
+### 推荐：使用 metaso.cn（5 折，无需年会员）
+
+本节点包推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 提供的 MiniMax H3 第三方 API 使用——同模型同规格，价格为 [MiniMax 官方](https://platform.minimaxi.com)的 **5 折**（768P 0.19 元/秒、2K 0.29 元/秒），随充随用，无需年会员，768P 与 2K 均可直接生成。
+
+在 **MiniMax H3 API Key** 节点中填写：
+
+- **base_url**：`https://metaso.cn/api/minimax`
+- **token**：前往 [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3) 注册并购买积分后获取，以 `mk-` 开头。
+
+#### 直接调用 API（可选）
+
+你也可以脱离 ComfyUI，用 curl 直接验证 API 是否可用：
+
+```bash
+curl --request POST \
+  --url https://metaso.cn/api/minimax/v2/video_generation \
+  --header 'Authorization: Bearer mk-YOUR_TOKEN_HERE' \
+  --header 'Content-Type: application/json' \
+  --data '
+{
+  "model": "MiniMax-H3",
+  "content": [
+    {
+      "type": "text",
+      "text": "史诗级太空歌剧院线预告：女舰长独自站在巨大观景窗前，最后一支舰队正在集结并跃迁离去，强光爆闪、舰桥震动，她被留在原地。"
+    }
+  ],
+  "resolution": "2K",
+  "duration": 5,
+  "ratio": "16:9"
+}
+'
+```
+
+> 将 `mk-YOUR_TOKEN_HERE` 替换为你在 [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3) 注册申请购买的 token。
+
 ### 配置凭据
 
 在工作流中添加 **MiniMax H3 API Key** 节点，填写：
@@ -84,19 +122,19 @@ pip install -r requirements.txt
 
 ### 兼容的 API 平台
 
-API Key 节点中的 `base_url` 可以设置为**任何实现了 MiniMax H3 API 规范的平台**，不仅限于 MiniMax 官方端点。包括：
+API Key 节点中的 `base_url` 可以设置为**任何实现了 MiniMax H3 API 规范的平台**。推荐选项：
 
+- **[metaso.cn](https://metaso.cn/minimax-h3)（推荐）**：`https://metaso.cn/api/minimax` -- MiniMax 官方价 5 折，768P 0.19 元/秒、2K 0.29 元/秒，随充随用、无需年会员。
 - **MiniMax 官方 API**：`https://api.minimaxi.com`
-- **第三方代理服务**：任何代理 MiniMax H3 API 调用的服务。
 - **自建兼容端点**：你自己实现的兼容 API 接口的服务器。
 
 只需将 `base_url` 和 `token` 替换为你所用平台提供的值即可。
 
 ### 获取 API Key
 
-1. 在 [MiniMax 开放平台](https://platform.minimaxi.com)注册账号。
-2. 在控制台创建 API Key。
-3. 将平台的 base URL 和你的 API Key 填入 ComfyUI 节点。
+**推荐**：前往 [metaso.cn/minimax-h3](https://metaso.cn/minimax-h3) 注册账号、购买积分，获取 `mk-` 开头的 API Key。
+
+或使用 [MiniMax 官方平台](https://platform.minimaxi.com)创建 API Key，将平台 base URL 与 Key 填入 ComfyUI 节点。
 
 ## 使用提示
 
@@ -107,6 +145,7 @@ API Key 节点中的 `base_url` 可以设置为**任何实现了 MiniMax H3 API 
 
 ## 相关链接
 
+- [metaso.cn MiniMax H3（推荐第三方 API）](https://metaso.cn/minimax-h3)
 - [MiniMax H3 博客](https://www.minimax.io/blog/minimax-h3)
 - [MiniMax 开放平台](https://platform.minimaxi.com)
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
