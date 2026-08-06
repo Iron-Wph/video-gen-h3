@@ -4,7 +4,7 @@
 
 [MiniMax H3](https://www.minimax.io/blog/minimax-h3) 视频生成 API 的 [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 自定义节点。
 
-> **推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 第三方 API**：同模型同规格，[MiniMax 官方](https://platform.minimaxi.com)价 **5 折**（768P 0.19 元/秒、2K 0.29 元/秒），随充随用、无需年会员。详见下文 [API 配置](#api-配置)。
+> **推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 第三方 API**：同模型同规格，[MiniMax 官方](https://platform.minimaxi.com)价 **2 折**，一分时代低至 0.09 元/秒（768P 0.09 元/秒、2K 0.15 元/秒），随充随用、无需年会员。详见下文 [API 配置](#api-配置)。
 
 本节点包让你可以直接在 ComfyUI 工作流中通过 MiniMax H3 API 生成视频。支持文生视频、首尾帧生视频、以及引用生视频（图片、视频、音频）三种生成模式。同时提供 tensor 输入和 URL 输入两种节点，你可以选择加载本地文件或直接传入公开 URL 而无需上传。
 
@@ -69,9 +69,22 @@ pip install -r requirements.txt
 
 ## API 配置
 
-### 推荐：使用 metaso.cn（5 折，无需年会员）
+### 推荐：使用 metaso.cn（2 折，无需年会员）
 
-本节点包推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 提供的 MiniMax H3 第三方 API 使用——同模型同规格，价格为 [MiniMax 官方](https://platform.minimaxi.com)的 **5 折**（768P 0.19 元/秒、2K 0.29 元/秒），随充随用，无需年会员，768P 与 2K 均可直接生成。
+本节点包推荐搭配 [metaso.cn](https://metaso.cn/minimax-h3) 提供的 MiniMax H3 第三方 API 使用——同模型同规格，价格为 [MiniMax 官方](https://platform.minimaxi.com)的 **2 折**（768P 0.09 元/秒、2K 0.15 元/秒），一分时代低至 0.09 元/秒，随充随用，无需年会员，768P 现已开放、与 2K 均可直接生成。
+
+#### 价格明细
+
+| 项目 | 价格 | 积分 |
+|------|------|------|
+| **输出 · 2K 视频** | 0.15 元/秒 | 17.0 积分/秒 |
+| **输出 · 768P 视频** | 0.09 元/秒 | 10.2 积分/秒 |
+| 输入 · 音频 | 免费 | - |
+| 输入 · 图片（超出部分） | 0.05 元/张 | 5.7 积分/张 |
+| 输入 · 视频素材（2K 输出） | 0.15 元/秒 | 17.0 积分/秒 |
+| 输入 · 视频素材（768P 输出） | 0.09 元/秒 | 10.2 积分/秒 |
+
+> 输入视频按输入时长及最终生成分辨率计费；积分按 4399 元 = 500000 积分的充值基准换算。768P 现已开放。
 
 在 **MiniMax H3 API Key** 节点中填写：
 
@@ -124,7 +137,7 @@ curl --request POST \
 
 API Key 节点中的 `base_url` 可以设置为**任何实现了 MiniMax H3 API 规范的平台**。推荐选项：
 
-- **[metaso.cn](https://metaso.cn/minimax-h3)（推荐）**：`https://metaso.cn/api/minimax` -- MiniMax 官方价 5 折，768P 0.19 元/秒、2K 0.29 元/秒，随充随用、无需年会员。
+- **[metaso.cn](https://metaso.cn/minimax-h3)（推荐）**：`https://metaso.cn/api/minimax` -- MiniMax 官方价 2 折，768P 0.09 元/秒、2K 0.15 元/秒，随充随用、无需年会员。
 - **MiniMax 官方 API**：`https://api.minimaxi.com`
 - **自建兼容端点**：你自己实现的兼容 API 接口的服务器。
 

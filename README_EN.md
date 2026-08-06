@@ -4,7 +4,7 @@
 
 Direct API integration for [MiniMax H3](https://www.minimax.io/blog/minimax-h3) video generation in [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
 
-> **Recommended: pair with the [metaso.cn](https://metaso.cn/minimax-h3) third-party API** -- same model and specs at **50% off** the [official MiniMax](https://platform.minimaxi.com) price (768P 0.19 CNY/s, 2K 0.29 CNY/s), pay-as-you-go, no annual membership. See [API Configuration](#api-configuration) below.
+> **Recommended: pair with the [metaso.cn](https://metaso.cn/minimax-h3) third-party API** -- same model and specs at **80% off** the [official MiniMax](https://platform.minimaxi.com) price, one-cent era as low as 0.09 CNY/s (768P 0.09 CNY/s, 2K 0.15 CNY/s), pay-as-you-go, no annual membership. See [API Configuration](#api-configuration) below.
 
 This custom node pack lets you generate videos through the MiniMax H3 API directly from ComfyUI workflows. It supports text-to-video, first-last-frame-to-video, and reference-to-video (images, videos, audio) generation modes. Both tensor-based and URL-based input nodes are provided, so you can either load local files or pass public URLs without uploading.
 
@@ -69,9 +69,22 @@ Five example workflows are included in the `workflows/` directory and are also a
 
 ## API Configuration
 
-### Recommended: use metaso.cn (50% off, no annual membership)
+### Recommended: use metaso.cn (80% off, no annual membership)
 
-This node pack is recommended for use with the MiniMax H3 third-party API from [metaso.cn](https://metaso.cn/minimax-h3) -- same model and specs at **50% off** the [official MiniMax](https://platform.minimaxi.com) price (768P 0.19 CNY/s, 2K 0.29 CNY/s), pay-as-you-go, no annual membership. Both 768P and 2K are available for direct generation.
+This node pack is recommended for use with the MiniMax H3 third-party API from [metaso.cn](https://metaso.cn/minimax-h3) -- same model and specs at **80% off** the [official MiniMax](https://platform.minimaxi.com) price (768P 0.09 CNY/s, 2K 0.15 CNY/s), one-cent era as low as 0.09 CNY/s, pay-as-you-go, no annual membership. 768P is now available, and both 768P and 2K can be generated directly.
+
+#### Pricing details
+
+| Item | Price | Credits |
+|------|-------|---------|
+| **Output · 2K video** | 0.15 CNY/s | 17.0 credits/s |
+| **Output · 768P video** | 0.09 CNY/s | 10.2 credits/s |
+| Input · Audio | Free | - |
+| Input · Images (excess) | 0.05 CNY/image | 5.7 credits/image |
+| Input · Video material (2K output) | 0.15 CNY/s | 17.0 credits/s |
+| Input · Video material (768P output) | 0.09 CNY/s | 10.2 credits/s |
+
+> Input video is billed by input duration and final output resolution; credits are converted at the base rate of 4399 CNY = 500000 credits. 768P is now available.
 
 Fill in the **MiniMax H3 API Key** node with:
 
@@ -124,7 +137,7 @@ Add a **MiniMax H3 API Key** node to your workflow and fill in:
 
 The `base_url` in the API Key node can be set to **any platform that implements the MiniMax H3 API specification**. Recommended options:
 
-- **[metaso.cn](https://metaso.cn/minimax-h3) (recommended)**: `https://metaso.cn/api/minimax` -- 50% off the official MiniMax price, 768P 0.19 CNY/s, 2K 0.29 CNY/s, pay-as-you-go, no annual membership.
+- **[metaso.cn](https://metaso.cn/minimax-h3) (recommended)**: `https://metaso.cn/api/minimax` -- 80% off the official MiniMax price, 768P 0.09 CNY/s, 2K 0.15 CNY/s, pay-as-you-go, no annual membership.
 - **Official MiniMax API**: `https://api.minimaxi.com`
 - **Self-hosted compatible endpoints**: Your own server that implements the same API interface.
 
