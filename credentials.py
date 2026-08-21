@@ -38,7 +38,9 @@ def resolve_credentials(
     environ: Mapping[str, str] | None = None,
 ) -> ResolvedCredential:
     source = os.environ if environ is None else environ
-    base_url = _clean(source.get(ENV_BASE_URL)) or _clean(ui_base_url) or DEFAULT_BASE_URL
+    base_url = (
+        _clean(source.get(ENV_BASE_URL)) or _clean(ui_base_url) or DEFAULT_BASE_URL
+    )
     token = _clean(source.get(ENV_TOKEN)) or _clean(ui_token)
     if not base_url_origin(base_url):
         raise CredentialConfigurationError("MiniMax H3 base URL is invalid.")

@@ -98,12 +98,19 @@
 
 ## WI-012 — 新功能零费用纵向演练与文档
 
-- 状态：待开始
+- 状态：已完成
 - 目标：使用合成图/视频/音频与 fake adapter 演练“模板实例化→镜头计划→逐镜头确认模拟→本地成片”。
 - 关联设计：M10 与全部 v0.4 验收场景。
 - 依赖：WI-008–WI-011。
 - 明确不做：任何真实 H3 创建请求；设计批准不等于未来镜头费用批准。
 - 验收条件：完整测试/lint/format/设计检查全绿；脱敏证据证明真实付费请求 0；README 提供可复制中文 Codex 提示词和逐镜头批准说明。
+- 完成证据（2026-08-21）：
+  - 合成图片、2 秒视频和 2 秒音频经安全模板实例化；新实例无批准，批准当前关键帧哈希后才解锁两个有脸镜头。
+  - SH01 单独确认并成功后，`project next` 只展示 SH02；SH02 未确认时 fake submission 保持 1，单独确认后才变为 2，最终本地 H.264/AAC 成片成功。
+  - 第二镜头的真实 API-format fake 工作流同时包含 LoadImage、LoadVideo、LoadAudio 与 MiniMaxH3ReferenceToVideoNode；run 结束后隔离媒体已清理。
+  - 固定节点请求捕获再次证明图片/视频/音频进入 `/v2/video_generation` 的 `mm_file://` 与对应 role，`network_requests=0`。
+  - 新增可机械校验的三镜头无脸示例、完整多镜头中文 Codex 提示词，以及剧本→角色/关键帧→逐镜头批准→拼接→模板复用文档；`cinematic-director` 规则明确映射到 beat/pivot、blocking、终态和 continuity。
+  - 完整测试 `74 passed`；ruff lint/format、design-doc lint、示例 project validate、`git diff --check` 全绿；M10 合成测试 0.58s/最大 RSS 约 83.4MiB，真实 H3 请求 0。
 
 ## WI-001 — 无费用 CLI 纵向切片
 

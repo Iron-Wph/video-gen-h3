@@ -1,4 +1,4 @@
-# Codex 驱动的本地单镜头视频工作流
+# Codex 驱动的本地视频工作流
 
 这条链路不需要购买额外的 OpenAI API：
 
@@ -6,7 +6,7 @@
 2. 本机 ComfyUI 只负责工作流排队、状态监控和调用自定义节点，不加载视频模型。
 3. MiniMax H3 的实际生成发生在配置的远程服务中，只有最后的 `render --confirm-cost` 会产生生成请求和潜在费用。
 
-当前纵向切片支持一次生成一个 5–15 秒单镜头：schema v1 文生视频，或 schema v2 的首帧/可选尾帧生视频与最多 9 张本地图片的多参考生视频。参考视频、参考音频和多镜头拼接仍不在当前阶段。
+当前支持一次生成一个 5–15 秒付费镜头：schema v1 文生视频，schema v2 首帧/可选尾帧与多参考图片，schema v3 多参考图片/视频/音频；`project.yaml` 在这些单镜头任务之上提供 beat/pivot 分镜、关键帧批准、严格逐镜头费用确认、安全模板与本地 H.264/AAC 拼接。完整多镜头流程和可复制提示词见 [多镜头制作工作流](MULTI_SHOT_WORKFLOW.md)。
 
 ## 1. 首次安装
 
@@ -51,6 +51,8 @@ uv run --project orchestrator video-flow --json probe
 
 ## 3. 让 Codex 生成本地脚本
 
+如果要从一个创意自主设计完整剧本、角色图、分镜和多个镜头，请直接使用 [多镜头制作工作流](MULTI_SHOT_WORKFLOW.md) 的整段提示词。下面保留的是最小单镜头入口。
+
 可在 Codex 中直接复制以下提示词：
 
 ```text
@@ -87,7 +89,7 @@ uv run --project orchestrator video-flow --json validate \
   projects/orange-cat-dance/script-r2v.yaml
 ```
 
-## 4. 付费门：每次只批准一个任务
+## 4. 付费门：每次只批准一个任务或一个镜头
 
 只有准备生成时，才在 Codex 中明确发送：
 
@@ -118,6 +120,8 @@ uv run --project orchestrator video-flow status \
   projects/<project_id>/runs/<run_id>/run.json
 ```
 
+多镜头项目必须使用 `project render-shot <project.yaml> <shot_id> --confirm-cost`；一次确认只授权该 `shot_id`，`project next` 只展示候选而不会提交。
+
 ## 5. 无费用演练
 
 要验证整条本地逻辑而不连接 ComfyUI 或 MiniMax：
@@ -130,6 +134,8 @@ uv run --project orchestrator video-flow render \
 ```
 
 `--fake` 只生成一个非真实视频的 MP4 标记文件，网络请求计数为 0。
+
+多镜头端到端零费用测试会改用可解码的本地合成 MP4，以便继续验证 PyAV 成片；详见 [多镜头制作工作流](MULTI_SHOT_WORKFLOW.md#7-零费用验证)。
 
 ## 6. 常见故障与恢复
 

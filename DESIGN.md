@@ -9,7 +9,7 @@
 | Owner | Wph |
 | 评审人 | Wph |
 | 最后更新 | 2026-08-21 |
-| 关联 | 上游 `meta-sota/ComfyUI-MiniMaxH3-API@0d1c72b` · 分支 `codex/mvp-t2v` · 脚本契约 `contracts/video-script.schema.json` |
+| 关联 | 上游 `meta-sota/ComfyUI-MiniMaxH3-API@0d1c72b` · 分支 `codex/mvp-t2v` · 契约 `contracts/video-script.schema.json` / `contracts/video-project.schema.json` |
 
 变更记录：
 
@@ -21,6 +21,7 @@
 | 2026-08-21 | v0.4-draft | 提议本地参考视频/音频、可复用项目模板、按叙事转折拆镜、逐镜头付费批准与本地硬切拼接 | Codex |
 | 2026-08-21 | v0.4 | 用户批准 v0.4 完整设计；该批准只放行生产实现，不授权任何付费 H3 请求 | Wph / Codex |
 | 2026-08-21 | v0.4.1 | WI-008 实现确认视频/音频 purpose 枚举及真实 H3 role；无费用契约捕获通过 | Codex |
+| 2026-08-21 | v0.4.2 | WI-009–WI-012 实现多镜头项目、模板、逐镜头批准、本地成片与零费用纵向演练 | Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -815,10 +816,10 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 | 检查项 | 当前 | 放行证据 |
 | --- | --- | --- |
 | v0.4 设计与 ADR-007–ADR-012 | 过 | 本文状态为“已批准 v0.4”，变更记录含 2026-08-21 用户批准 |
-| schema/project/媒体/模板/拼接测试 | 待实现 | pytest、ruff、format、design check 全绿 |
-| 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 待实现 | LoadVideo/LoadAudio 连线、`mm_file://` content 快照；H3 创建请求 0 |
-| 逐镜头费用隔离 | 待实现 | SH01 成功后 SH02 无新确认时 queue/create 均为 0 |
-| 用户文档与可复制 Codex 提示词 | 待实现 | README 与 `docs/CODEX_WORKFLOW.md` 命令冒烟通过 |
+| schema/project/媒体/模板/拼接测试 | 过 | `74 passed`；ruff lint/format、design check、`git diff --check` 全绿 |
+| 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 过 | 固定 ComfyUI 已探测 LoadVideo/LoadAudio；当前请求捕获再次证明 image/video/audio 为 `mm_file://` 对应 role，network_requests=0 |
+| 逐镜头费用隔离 | 过 | SH01 成功后 `project next` 仅展示 SH02；未确认 SH02 时 fake submission 保持 1，确认后才变为 2 |
+| 用户文档与可复制 Codex 提示词 | 过 | README、`docs/CODEX_WORKFLOW.md`、`docs/MULTI_SHOT_WORKFLOW.md` 与三镜头示例校验通过 |
 | 应用回滚 | 已定义 | 切回 v0.3 最后已验证 commit/tag；不删除 v0.4 用户数据 |
 | 数据迁移回滚 | N/A — 无数据库 | v1/v2 继续只读/渲染，不自动改写 |
 
@@ -837,7 +838,7 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 
 - v1/v2 单镜头脚本保持可读可渲染；不自动改写。
 - v3 只在使用参考视频/音频时需要；图片-only 项目可继续使用 v2。
-- 现有 `projects/orange-cat-dance/` 作为单镜头项目保留；可通过显式 `project import-shot` 生成新的 `project.yaml`，导入不复制或伪造批准。
+- 现有 `projects/orange-cat-dance/` 作为单镜头项目保留；v0.4 不提供自动导入，未来如增加迁移命令也不得复制或伪造批准。
 - 模板和项目契约首版无存量数据；未来收紧字段须提升各自版本并提供只读旧版至少一个本地发布周期。
 
 ## 26. 里程碑
@@ -855,7 +856,7 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 
 ## 27. 上线后度量与复盘
 
-首个 live smoke 已回写运行证据；v0.4 M10 后必须回写新增四项指标的实际值、媒体探测耗时、拼接耗时/峰值内存和人工重工。若发生意外重复扣费或 Token 泄漏，必须停止新任务并做无责复盘，行动项写入 `WORK_ITEMS.md`。
+首个 live smoke 已回写运行证据。v0.4 M10 的本机合成纵向演练结果：关键帧当前哈希批准覆盖 2/2 个有脸镜头；未确认的下一镜头新增 queue/create 为 0；图片/视频/音频 H3 payload 捕获 `network_requests=0`；模板到两镜头成片测试墙钟 0.58s、最大 RSS 约 83.4MiB；两段独立拼接测试墙钟 0.32s、最大 RSS 约 84.0MiB。测试未发生人工重工，以上是 32×32/2s 合成夹具而非 20×15s 容量基准。若发生意外重复扣费或 Token 泄漏，必须停止新任务并做无责复盘，行动项写入 `WORK_ITEMS.md`。
 
 ## 28. 风险与开放问题
 
@@ -868,7 +869,7 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 | 外部风险 | metaso 的 SLA、任务失败是否扣费、返回格式边界未有可机械验证的官方契约 | Wph/Codex | 每个未来付费镜头先做无费用探测并单独批准，仍禁止自动重试 |
 | 内容风险 | 提示词可包含个人信息、受限内容或他人权利素材；MVP 无自动内容审核 | Wph | 每次付费门由用户检查最终 prompt |
 | 隐私风险 | 参考图片会上传给 metaso/MiniMax；付费门必须展示相对路径、SHA-256 前缀、用途和顺序，用户批准即表示确认有权上传 | Wph | 每次含引用素材的付费提交前 |
-| 已核对边界 | 上游 R2V 支持最多 3 个参考视频和 3 段音频、各自总时长 15s；v0.4 将按 `REQ-MEDIA-*` 实现，设计批准前仍不得声称 CLI 已支持 | Wph/Codex | M6 |
+| 已解决 | 上游 R2V 最多 3 个参考视频和 3 段音频、各自总时长 15s；schema v3、本地预检、真实节点连线和无费用 H3 payload 捕获均已完成 | Wph/Codex | M6 已完成 |
 | 安全风险 | `.env` 是明文本地密钥；macOS Keychain 加固未纳入 MVP | Wph | 首个成功冒烟后评估 |
 | 已解决 | `ADR-007`–`ADR-012`、新增契约和 M6–M10 已于 2026-08-21 获用户设计批准；付费请求仍需逐镜头另行批准 | Wph | 已拍板 |
 | 成本风险 | 30s 视频不等于固定 2 次请求；按动作/景别拆镜后可能需要更多 5–15s 生成及重做 | Wph/Codex | 计划阶段展示镜头数；每镜头再批准 |

@@ -13,11 +13,11 @@
 本分支增加了一条面向 Codex 桌面版的安全链路：Codex 在本地生成并校验 YAML 脚本，固定版本的 ComfyUI 作为 loopback 队列服务，再由本节点调用 MiniMax H3。脚本生成直接使用当前 Codex 任务，**不需要额外购买 OpenAI API**。
 
 ```text
-创意 → Codex 写 YAML → 本地 Schema/节点探测 → 用户逐次批准费用
-     → ComfyUI 单次排队 → MiniMax H3 → 本地 MP4 + 脱敏运行记录
+创意 → Codex 写剧本/beat/分镜 → 批准角色图与关键帧 → 用户逐镜头批准费用
+     → ComfyUI 单镜头排队 → MiniMax H3 → 本地 PyAV 硬切成片 + 可重建清单
 ```
 
-当前单镜头纵向切片支持 5–15 秒文生视频、首帧/可选尾帧生视频，以及最多 9 张本地图片的多参考生视频；并具备参考资产 SHA-256 校验、环境密钥、付费门、断线 history 恢复和禁止自动重提。完整安装、可复制的中文 Codex 提示词及故障恢复见 [Codex 工作流指南](docs/CODEX_WORKFLOW.md)。
+当前支持 5–15 秒文生视频、首帧/可选尾帧生视频，以及最多 9 张图片、3 段视频、3 段音频的多参考生视频；多镜头 `project.yaml` 可以保存 continuity、beat/pivot、逐镜头 prompt、关键帧哈希和本地拼接参数。每个付费镜头必须单独批准，不提供 batch render，也不会自动生成下一镜头。完整安装与故障恢复见 [Codex 工作流指南](docs/CODEX_WORKFLOW.md)；从创意到剧本、角色图、分镜、逐镜头生成、拼接和模板复用的整段中文提示词见 [多镜头制作工作流](docs/MULTI_SHOT_WORKFLOW.md)。
 
 快速无费用验证：
 
@@ -28,11 +28,13 @@ uv run --project orchestrator video-flow --json comfy start
 uv run --project orchestrator video-flow --json probe
 uv run --project orchestrator video-flow render \
   examples/single-shot/script.yaml --fake --confirm-cost
+uv run --project orchestrator video-flow --json project validate \
+  examples/multi-shot-faceless/project.yaml
 ```
 
 > Codex 模式下不要在节点 UI 或 YAML 中保存 Token。请复制 `.env.example` 为 `.env`，只在本机填写；每次真正生成前仍需审阅脚本并明确批准一次费用。
 
-本地参考图使用 schema v2：编排器先验证项目内相对路径和 SHA-256，再通过 ComfyUI `/upload/image` 上传原始字节并连接 `LoadImage`。首帧模式最终形成 H3 `role=first_frame`；多参考模式按 YAML 顺序形成 `Image 1..N` 和 `role=reference_image`。分镜九宫格仅供审阅，不能直接当视频首帧。
+本地参考图使用 schema v2/v3：编排器先验证项目内相对路径和 SHA-256，再通过 ComfyUI `/upload/image` 上传原始字节并连接 `LoadImage`。参考视频/音频由 schema v3 校验时长、FPS、格式与哈希，按 run 隔离复制到 ComfyUI input，并分别连接 `LoadVideo`/`LoadAudio`。首帧模式最终形成 H3 `role=first_frame`；多参考模式按类型各自的 YAML 顺序形成 `Image 1..N`、`Video 1..N`、`Audio 1..N` 和对应的 `mm_file://` role。分镜九宫格仅供审阅，不能直接当视频首帧。
 
 ## 测试环境
 

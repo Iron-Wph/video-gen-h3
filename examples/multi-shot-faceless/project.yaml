@@ -1,0 +1,91 @@
+project_schema_version: 1
+project_id: paper-boat-journey
+title: 雨后纸船
+source_idea: 一只纸船在雨后水沟里被水流带走，避开排水口，最终停在暖色橱窗倒影前。
+target_duration_seconds: 15
+ratio: "16:9"
+resolution: 768P
+watermark: false
+continuity:
+  identity_locks:
+    - subject_id: paper-boat
+      identity_string: 一只由米白色旧报纸折成的小纸船，左侧船舷有一道蓝色铅笔线，船头轻微向右弯折。
+  rules:
+    - 水流和纸船始终从画面左侧向右侧运动，不跨越方向轴。
+    - 阴天冷色环境光保持不变，只有结尾橱窗倒影提供画面右侧暖光。
+    - 纸船的蓝色铅笔线、弯折船头和湿润程度在相邻镜头中连续。
+  state_ledger:
+    - SC01_SH01 结束时纸船进入较快水流；SC01_SH02 从同一运动方向开始。
+    - SC01_SH02 结束时纸船避开排水口并减速；SC01_SH03 从减速状态开始。
+assets: []
+shots:
+  - shot_id: SC01_SH01
+    beat: 水流把静止的纸船带离路边积水。
+    story_function: 建立纸船、空间方向和旅程的起点。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: WS
+    camera_angle: 低机位，距水面约 20 厘米
+    camera_behavior: locked camera
+    primary_action: 纸船从画面左侧进入水沟，顺流移动到画面中央并继续向右。
+    start_state: 雨后水沟空置，水流缓慢从左向右。
+    end_state: 纸船位于画面中央偏右，船头向右，进入更快的水流。
+    transition_to_next: cut_on_action
+    has_legible_face: false
+    script_path: shots/SC01_SH01/script.yaml
+    render:
+      generation_mode: text_to_video
+      prompt: >-
+        低机位广角固定镜头，阴天雨后的安静街边水沟。一只由米白色旧报纸折成的小纸船，
+        左侧船舷有一道蓝色铅笔线，船头轻微向右弯折。纸船从画面左侧进入，顺着清晰可见的
+        左向右水流移动到中央偏右，速度逐渐加快。水面只有细小涟漪，镜头完全不动。
+        结尾纸船保持完整、船头向右并继续前进；无人物、无文字、无第二只纸船。
+  - shot_id: SC01_SH02
+    beat: 排水口把旅程变成一次可见的危险转折。
+    story_function: 让纸船偏离吸力并完成全片的主要转折。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: CU
+    camera_angle: 俯拍约 35 度
+    camera_behavior: slow pan right
+    primary_action: 纸船被涡流拉向排水口，随即沿外圈绕开并回到右向水流。
+    start_state: 纸船从画面左侧进入，速度较快，船头向右。
+    end_state: 纸船已越过排水口，位于画面右侧，速度下降但方向仍向右。
+    transition_to_next: cut_on_action
+    has_legible_face: false
+    script_path: shots/SC01_SH02/script.yaml
+    render:
+      generation_mode: text_to_video
+      prompt: >-
+        俯拍近景，一只米白色旧报纸纸船从画面左侧快速进入，左侧船舷蓝色铅笔线清晰，
+        弯折船头朝右。排水口涡流把纸船拉近，但纸船只完成一个连续动作：沿涡流外圈绕开，
+        越过排水口后恢复向右运动并减速。镜头只做一次缓慢右摇跟随，不旋转、不变焦。
+        结尾纸船位于画面右侧且完整；无人物、无文字、无第二只纸船。
+  - shot_id: SC01_SH03
+    beat: 纸船离开急流，在暖色倒影中停稳。
+    story_function: 释放前一镜头的压力并给旅程一个清晰终点。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: MS
+    camera_angle: 水面高度平视
+    camera_behavior: slow push in
+    primary_action: 纸船缓慢漂入橱窗暖色倒影，轻触一片湿叶后停止。
+    start_state: 纸船从画面左侧缓慢进入，船头向右，水流已经平缓。
+    end_state: 纸船停在画面中央的湿叶旁，船体完整，暖色倒影稳定覆盖水面。
+    transition_to_next: end
+    has_legible_face: false
+    script_path: shots/SC01_SH03/script.yaml
+    render:
+      generation_mode: text_to_video
+      prompt: >-
+        水面高度中景，阴天冷色街景映在浅水中，画面右侧有一块稳定的暖色橱窗倒影。
+        同一只米白色旧报纸纸船从左侧缓慢漂入，左侧船舷蓝色铅笔线和向右弯折的船头不变。
+        纸船轻触一片湿叶后完全停止，这是唯一主体动作。镜头在五秒内只做一次极慢推近。
+        结尾纸船完整停稳在中央，水面恢复平静；无人物、无文字、无第二只纸船。
+assembly:
+  output_name: paper-boat-journey.mp4
+  fps: 24
+  transition: hard_cut

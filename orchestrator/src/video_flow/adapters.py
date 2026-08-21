@@ -445,11 +445,12 @@ class AiohttpComfyAdapter:
 class FakeComfyAdapter:
     """No-network adapter used by tests and the explicit --fake CLI path."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, video_bytes: bytes | None = None) -> None:
         self.submission_count = 0
         self.upload_count = 0
         self.uploaded_images: list[bytes] = []
         self.last_workflow: dict[str, Any] | None = None
+        self.video_bytes = video_bytes or b"\x00\x00\x00\x18ftypmp42video-flow-fake-mp4"
 
     async def probe(self) -> ProbeResult:
         return ProbeResult(
@@ -464,11 +465,10 @@ class FakeComfyAdapter:
         prompt_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"fake:{run_id}"))
         yield RenderEvent(JobStatus.QUEUED, prompt_id=prompt_id)
         yield RenderEvent(JobStatus.RUNNING, prompt_id=prompt_id)
-        fake_mp4 = b"\x00\x00\x00\x18ftypmp42video-flow-fake-mp4"
         yield RenderEvent(
             JobStatus.SUCCEEDED,
             prompt_id=prompt_id,
-            video_bytes=fake_mp4,
+            video_bytes=self.video_bytes,
             output_metadata={"source": "fake", "network_requests": 0},
         )
 
