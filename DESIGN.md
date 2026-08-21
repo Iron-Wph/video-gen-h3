@@ -1,10 +1,10 @@
-# Codex 驱动的 MiniMax H3 单镜头视频工作流 设计文档
+# Codex 驱动的 MiniMax H3 本地视频制作工作流 设计文档
 
 ## 1. 元信息 / 变更记录
 
 | 字段 | 值 |
 | --- | --- |
-| 状态 | 已批准（v0.3 引用图像纵向切片） |
+| 状态 | 评审中（v0.4 多镜头制作扩展；v0.3 已批准基线继续有效） |
 | 项目画像 | 个人工具（单人使用与维护，无对外用户、无值守运营） |
 | Owner | Wph |
 | 评审人 | Wph |
@@ -18,20 +18,21 @@
 | 2026-08-21 | v0.1 | 记录已批准的 Codex 驱动、文生视频、单镜头和无头 ComfyUI 架构草案 | Codex |
 | 2026-08-21 | v0.2 | 用户批准详细设计、`ADR-004` 及交付面项目级临时规范 | Wph / Codex |
 | 2026-08-21 | v0.3 | 用户批准“脚本→角色图→分镜图→视频”顺序，并放行首帧图生视频与多参考图片生视频的无费用实现 | Wph / Codex |
+| 2026-08-21 | v0.4-draft | 提议本地参考视频/音频、可复用项目模板、按叙事转折拆镜、逐镜头付费批准与本地硬切拼接 | Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
 - 背景：上游仓库可在 ComfyUI 中调用 MiniMax H3 兼容 API，但缺少“从创意到结构化脚本、再到无头提交与结果归档”的本地闭环。
-- 目标：用户必须能让 Codex 按“脚本/剧本→批准角色图→批准分镜/首帧→视频”的顺序生成可编辑、可校验的单镜头项目；CLI 必须支持文本生视频、首帧/可选尾帧生视频及多参考图片生视频，并保存可追溯的运行记录。
-- 非目标：不调用 OpenAI API；v0.3 不做本地参考视频/音频上传、多镜头成片拼接、Web UI、多用户、远程 ComfyUI、并发批处理或可复现 seed（上游 H3 v2 实际不发送 seed）。参考视频/音频的上游节点契约必须先记录并做后续工作项，不得在尚未实现时伪装为已支持。
+- 目标：用户必须能让 Codex 按“创意→剧本/节拍→逐镜头分镜→批准角色与关键帧→逐镜头视频→本地拼接”的顺序生成可编辑、可校验、可复用的项目；CLI 支持文本、首尾帧、多参考图片/视频/音频三类 H3 输入，并保证每个付费镜头单独批准。
+- 非目标：不调用 OpenAI API；v0.4 不做 Web UI、多用户、远程 ComfyUI、自动批量付费生成、付费失败自动重试、复杂非线性剪辑、跨淡化/特效转场或可复现 seed（上游 H3 v2 实际不发送 seed）。Codex 负责创意与脚本，CLI 只做确定性校验、物化、执行和归档。
 
 规模画像：
 
 | 维度 | 估算 | 依据 / 假设 |
 | --- | --- | --- |
 | 用户量 | 1 人；峰值并发 1 | 个人工具；若扩展到 2 人或远程访问必须重估鉴权和隔离 |
-| 请求量 | 每次人工发起 1 个付费任务；预期每日 0–5 次 | 单镜头创作流程；超过 20 次/日时重估限流与成本预算 |
-| 数据量 | 每次 1 份 YAML、1 份 JSON 记录、1 个 MP4；12 个月小于 100 次运行 | 超过 100 次或输出目录 10GB 时重估归档策略 |
+| 请求量 | 每次人工只发起 1 个付费镜头；预期每项目 1–20 镜头、每日 0–10 次 | 逐镜头付费批准；超过 20 次/日时重估限流与成本预算 |
+| 数据量 | 每项目 1 份项目 YAML、N 份单镜头 YAML、N 个运行记录/MP4 与 1 个成片 | 超过 100 次运行或输出目录 10GB 时警告并重估归档策略 |
 | 分布与形态 | 单台 macOS Apple Silicon；全部控制面只绑定 loopback | 不需要 CDN、数据库或远程服务 |
 
 ## 3. 成功指标 / 验收阈值
@@ -39,8 +40,12 @@
 | 指标 | 定义 | 当前 | 目标 | 由哪些事件算 |
 | --- | --- | --- | --- | --- |
 | 脚本首次校验通过率 | 首次 validate 成功的脚本 / 所有新脚本 | 无基线 | 验收样例 100% | `EVT:script_validated` / `EVT:script_validation_failed` |
-| 端到端完成 | 一次已确认付费的正式冒烟生成成功并下载 MP4 | 未验证 | 1/1 成功 | `EVT:render_succeeded` / `EVT:render_failed` |
+| 端到端完成 | 一次已确认付费的正式冒烟生成成功并下载 MP4 | 1/1 成功 | 保持单次经批准任务可成功 | `EVT:render_succeeded` / `EVT:render_failed` |
 | 密钥零入库 | 受跟踪文件和提交 diff 中的真实 Token 数 | 0 | 必须为 0 | `EVT:secret_guard_passed` / `EVT:secret_guard_failed` |
+| 逐镜头成本隔离 | 未获得该镜头确认时产生的 H3 创建请求 | 无基线 | 必须为 0 | `EVT:shot_cost_approved` / `EVT:render_queued` |
+| 素材真实绑定 | 声明的图/视频/音频引用中进入 H3 content 的比例 | 图片已验证 | 无费用契约样例 100% | `EVT:reference_payload_verified` |
+| 多镜头可重建 | 成片 manifest 可定位且哈希匹配的源镜头数 / 全部采用镜头 | 无基线 | 验收样例 100% | `EVT:assembly_succeeded` |
+| 关键帧批准可追溯 | 有脸付费镜头中存在当前哈希批准的比例 | 无基线 | 100% | `EVT:asset_approved` / `EVT:render_queued` |
 
 ## 4. 术语表 / 统一语言
 
@@ -54,6 +59,12 @@
 | 角色主参考图 | 经用户批准、用于锁定角色身份的中性图片，不等同于视频首帧 | `character_identity` | `ENT-ReferenceAsset` |
 | 视频首帧 | 已批准的具体场景构图与开场姿势，传给 H3 时角色为 `first_frame` | `first_frame` | `ENT-ReferenceAsset` |
 | 多参考图片 | 按脚本顺序传给 H3 的图片集合，提示词用 `Image 1..N` 精确引用 | `reference_images` | `ENT-ReferenceAsset` |
+| 制作项目 | 一份创意的节拍、连续性约束、镜头顺序和成片设置 | `production_project` | `ENT-ProductionProject` |
+| 镜头计划 | 一个连续镜头的叙事功能、剪辑时长、生成时长、景别、运动与首尾状态 | `shot_plan` | `ENT-ShotPlan` |
+| 关键帧批准 | 用户对某一内容哈希的角色图/首帧/尾帧作出的本地记录；文件变更即失效 | `asset_approval` | `ENT-AssetApproval` |
+| 逐镜头批准 | 只授权一个 `shot_id` 的一次 H3 创建请求，不可转用于下一镜头或批量复用 | `shot_cost_approval` | `ENT-RenderJob` |
+| 项目模板 | 从已验证项目提取的项目 YAML 与可复用素材；不含运行、批准或凭证 | `project_template` | `ENT-ProjectTemplate` |
+| 成片清单 | 本地拼接输出及每个源镜头 run_id、裁剪点、哈希和顺序 | `assembly_manifest` | `ENT-Assembly` |
 
 ## 5. 功能清单与需求 ID
 
@@ -70,6 +81,19 @@
 | `REQ-REF-002` | 首帧/可选尾帧模式必须使用 `MiniMaxH3FirstLastFrameNode`，并把图片连到 `first_frame`/`last_frame` 输入 | 图生视频真实引用 | P0 |
 | `REQ-REF-003` | 多参考图片模式必须使用 `MiniMaxH3ReferenceToVideoNode`，保持图片顺序，并要求 prompt 使用 `Image 1..N` | 多参考真实引用 | P0 |
 | `REQ-REF-004` | 无费用测试必须同时证明本地图片上传到 ComfyUI、API-format 图存在真实连线、节点把素材上传为 `mm_file://{file_id}`，且 H3 `content` 的 role 正确 | 防止“只在提示词声称引用” | P0 |
+| `REQ-MEDIA-001` | schema v3 必须支持最多 3 段本地参考视频和 3 段本地参考音频，记录相对路径、SHA-256、用途和顺序 | 视频/音频真实引用 | P0 |
+| `REQ-MEDIA-002` | 付费门前必须用本地解码器验证参考视频 2–15s、23.976–60fps、合计≤15s，参考音频 2–15s、合计≤15s；R2V 至少有图片或视频 | 防止无效付费任务 | P0 |
+| `REQ-MEDIA-003` | 已校验媒体必须复制到本地 ComfyUI input 的 run 隔离目录，用 `LoadVideo`/`LoadAudio` 与 R2V autogrow 输入真实连线；终态后清理，超时保留至恢复 | 素材安全交接 | P0 |
+| `REQ-MEDIA-004` | 无费用请求捕获必须证明视频/音频被上传为 `mm_file://` 并进入 H3 content，提示词中的 `Video N`/`Audio N` 不能作为替代证据 | 素材真实使用 | P0 |
+| `REQ-PROJECT-001` | Codex 必须能从创意写出项目清单、节拍、连续性 bible 与有序镜头计划；CLI 不调用任何 LLM | Codex 自主编排 | P0 |
+| `REQ-PROJECT-002` | 拆镜必须以叙事 beat/pivot、动作复杂度和连续性为边界；每镜头生成时长 5–15s、一个主要动作、一种摄影机行为，并记录 start/end state | 可生成的长视频计划 | P0 |
+| `REQ-PROJECT-003` | 有可辨认人脸的镜头必须绑定已批准关键帧；环境/无脸插入镜头可显式标为 T2V 例外；素材哈希变化使批准失效 | 关键帧硬闸门 | P0 |
+| `REQ-COST-001` | `render-shot` 每次只接受一个 shot_id，只有该次命令的 `--confirm-cost` 才授权一个非幂等 H3 创建请求；下一镜头必须重新批准（无对外 API，见逐镜头时序） | 逐镜头成本安全 | P0 |
+| `REQ-COST-002` | 镜头成功、失败或超时后均不得自动提交下一镜头；`project next` 只展示下一候选及参数（无对外 API，见逐镜头时序） | 禁止隐式批量付费 | P0 |
+| `REQ-TEMPLATE-001` | 用户可将项目保存为本地模板并实例化新项目；模板必须排除 runs、outputs、批准记录、`.env` 和任何凭证 | 工作流复用 | P1 |
+| `REQ-TEMPLATE-002` | 实例化只重写 project_id/title/source_idea，复制相对素材并重新计算校验；不执行字符串代码模板，不继承批准 | 安全复用 | P1 |
+| `REQ-ASSEMBLY-001` | 全部选用镜头成功后，CLI 用本地 PyAV 按清单裁剪并硬切拼接 H.264/AAC MP4；无音轨镜头补静音，不调用 H3 | 本地成片 | P0 |
+| `REQ-ASSEMBLY-002` | 成片必须原子写入，并保存源 run_id、SHA-256、裁剪点、顺序和输出 SHA-256；源缺失/哈希变更时拒绝 | 可追溯与可重建 | P0 |
 
 ## 6. 总体架构
 
@@ -97,6 +121,10 @@ flowchart LR
 - `comfy_adapter` 是 ComfyUI seam；对外只暴露 `probe` 和 `render` 两个高层操作，HTTP/WebSocket/历史查询均隐藏在实现内。
 - `run_store` 是本地归档 seam；以 `run_id` 原子写入状态和输出元数据。
 - `reference_asset` 是图片素材 seam；脚本只保存相对路径、用途和 SHA-256。CLI 必须在付费门前校验，再通过 `API-REF-001` 上传到本地 ComfyUI input，工作流只使用 ComfyUI 返回的文件名。
+- `production_project` 是多镜头 seam；`project.yaml` 只描述有序镜头、连续性、裁剪和脚本路径，单次付费仍投影为一份独立 `script.yaml`，避免把批量权限带进现有 render seam。
+- `media_probe` 是本地媒体 seam；只负责路径/哈希/时长/FPS/音轨探测，不发网络请求。图片继续走 `API-REF-001`，视频/音频走 `API-MEDIA-001` 的本地隔离复制。
+- `template_store` 只复制可复用项目定义和素材；运行记录、批准记录、成片和密钥属于禁止复制清单。
+- `assembler` 只消费已成功且哈希匹配的本地 MP4，用 PyAV 统一到项目规格并硬切输出；它没有 ComfyUI/H3 adapter，因此不能产生费用。
 - 测试必须用 fake ComfyUI adapter 走与真实运行相同的模块接口，不得在业务层散落 HTTP mock。
 
 交付面与 owning 规则：
@@ -117,12 +145,19 @@ flowchart LR
 
 ```mermaid
 erDiagram
-  VIDEO_PROJECT ||--|| VIDEO_SCRIPT : owns
+  VIDEO_PROJECT ||--o{ VIDEO_SCRIPT : owns
   VIDEO_PROJECT ||--o{ RENDER_JOB : starts
-  VIDEO_PROJECT ||--o{ REFERENCE_ASSET : approves
+  VIDEO_PROJECT ||--o{ REFERENCE_ASSET : registers
+  VIDEO_PROJECT ||--o| PRODUCTION_PROJECT : may_plan
+  PRODUCTION_PROJECT ||--|{ SHOT_PLAN : orders
+  PRODUCTION_PROJECT ||--o{ ASSET_APPROVAL : records
+  PRODUCTION_PROJECT ||--o{ ASSEMBLY : assembles
+  PROJECT_TEMPLATE ||--o{ PRODUCTION_PROJECT : instantiates
   VIDEO_SCRIPT ||--o{ REFERENCE_ASSET : binds
+  SHOT_PLAN ||--|| VIDEO_SCRIPT : materializes
   RENDER_JOB ||--|| RUN_RECORD : records
   RUN_RECORD ||--o| VIDEO_ARTIFACT : points_to
+  ASSEMBLY }o--|{ VIDEO_ARTIFACT : consumes
   VIDEO_PROJECT {
     string project_id PK
     string title
@@ -155,6 +190,31 @@ erDiagram
     string local_path
     int size_bytes
   }
+  PRODUCTION_PROJECT {
+    string project_id PK_FK
+    int project_schema_version
+    number target_duration_seconds
+  }
+  SHOT_PLAN {
+    string shot_id PK
+    number cut_duration_seconds
+    int generation_duration_seconds
+    string script_path
+  }
+  ASSET_APPROVAL {
+    string asset_id PK
+    string sha256
+    datetime approved_at
+  }
+  PROJECT_TEMPLATE {
+    string template_id PK
+    int project_schema_version
+  }
+  ASSEMBLY {
+    uuid assembly_id PK
+    string status
+    string output_sha256
+  }
 ```
 
 - `ENT-VideoProject`：`projects/{project_id}/` 下的逻辑容器。
@@ -163,6 +223,11 @@ erDiagram
 - `ENT-ReferenceAsset`：用户批准的本地图片；角色图、首帧和多参考图片是不同 purpose，不允许因文件相同而混淆语义。
 - `ENT-RunRecord`：每次运行的 JSON 记录，不含 Token。
 - `ENT-VideoArtifact`：成功时的本地 MP4 元数据投影，无独立生命周期。
+- `ENT-ProductionProject`：`projects/{project_id}/project.yaml`；保存目标成片时长、连续性 bible、素材登记、镜头顺序和拼接配置。
+- `ENT-ShotPlan`：项目中的一个连续镜头；包含 `shot_id`、故事功能、cut/generation 时长、景别/角度/镜头运动、主动作、首尾状态、转场动机和脚本相对路径。
+- `ENT-AssetApproval`：追加写入 `approvals.jsonl` 的人工批准；绑定 asset_id、相对路径和 SHA-256，文件改变后不再满足守卫。
+- `ENT-ProjectTemplate`：`templates/{template_id}/` 下的项目定义与可复用素材；无批准和运行生命周期。
+- `ENT-Assembly`：本地成片任务；由源镜头清单确定性构建，状态机见 v0.4 扩展。
 
 ## 8. 接口契约 (API-first)
 
@@ -204,8 +269,29 @@ erDiagram
   - 响应：必须包含安全的 `name`、`subfolder`、`type=input`；工作流 `LoadImage.image` 使用 `{subfolder}/{name}`。
   - 幂等：相同内容由 ComfyUI 内容哈希去重；CLI 对同一资产每次 run 最多上传一次。
   - 超时/缓存：120s；不缓存；上传失败不得调用 `API-001`。
+- **`API-MEDIA-001` stageReferenceMedia** — 实现 `REQ-MEDIA-001`–`REQ-MEDIA-003`
+  - 类型：本地文件 seam，不是 HTTP；目标根固定为 `.runtime/ComfyUI/input/video_flow/{project_id}/{run_id}/`。
+  - 请求：已通过相对路径、SHA-256 和 PyAV 元数据校验的视频/音频；文件名使用资产序号、哈希前缀和安全扩展名，不接受符号链接或目录。
+  - 响应：相对 ComfyUI input 的安全名称；`LoadVideo.file`/`LoadAudio.audio` 只使用该名称。
+  - 一致性：写临时文件、校验复制后 SHA-256、原子 rename；不覆盖既有不同内容。
+  - 清理：`succeeded`/`failed` 终态清理；`timed_out` 保留供 history 恢复，之后由恢复或显式 cleanup 清理。
+  - 超时/缓存：单资产探测/复制各 120s；不缓存元数据，因文件哈希是每次付费门的当前事实。
+- **`API-PROJECT-001` materializeShot** — 实现 `REQ-PROJECT-001`–`REQ-PROJECT-003`
+  - 类型：CLI/领域 seam；输入为已校验 `project.yaml` 与一个 `shot_id`，输出为该镜头独立 `script.yaml`。
+  - 规则：一次只物化一个镜头；输出包含具体 prompt、规格和媒体哈希，不含批准布尔值或 Token。
+  - 幂等：相同项目内容生成逐字节相同脚本；若已有手工修改的不同文件则拒绝覆盖。
+  - 超时/缓存：本地操作目标 <1s；不缓存，原子写入。
+- **`API-TEMPLATE-001` save/instantiateTemplate** — 实现 `REQ-TEMPLATE-001`–`REQ-TEMPLATE-002`
+  - 类型：本地文件 seam；保存时采用 allowlist，仅项目定义、脚本和声明素材可复制。
+  - 实例化：要求新的 project_id/title/source_idea；拒绝目标目录已存在；不继承批准、runs、outputs 或 assembly manifest。
+  - 超时/缓存：按项目素材量受 §2 数据阈值约束；使用临时目录 + 原子 rename，不缓存。
+- **`API-ASSEMBLY-001` assembleLocal** — 实现 `REQ-ASSEMBLY-001`–`REQ-ASSEMBLY-002`
+  - 类型：本地 PyAV seam；输入为有序源 run_id、源 SHA-256、trim in/out 和项目输出规格。
+  - 输出：`.part` 原子改名的 H.264/AAC MP4 和 JSON manifest；缺音轨的源按其裁剪时长补静音。
+  - 约束：v0.4 只支持硬切；源文件缺失、哈希不符、时间范围越界或编码失败均不产生最终成片。
+  - 超时/缓存：不自动超时或重试；目标见 §15；输出由源哈希+裁剪配置判定是否可复用，但发布前仍复核源哈希。
 
-演进与弃用：自有脚本契约用整数 `schema_version`，当前 `1`；增加可选字段为兼容，删字段/改类型/收紧枚举必须新版本并保留老版读取至少一个本地发布周期。ComfyUI 外部契约由适配器兼容，只对本 CLI 承诺；当前无 deprecated 自有字段。
+演进与弃用：单镜头契约用整数 `schema_version`，当前已支持 `1/2`，v0.4 提议新增 `3` 承载视频/音频；项目契约另用 `project_schema_version=1`，避免把多镜头生命周期塞进单镜头契约。删字段/改类型/收紧枚举必须新版本并保留老版读取至少一个本地发布周期。ComfyUI 外部契约由适配器兼容，只对本 CLI 承诺；当前无 deprecated 自有字段。
 
 ## 9. 数据字典
 
@@ -213,7 +299,7 @@ erDiagram
 
 | 字段 | API/YAML 名 | 存储名 | 类型 | 必填 | 枚举/约束 | 单位/精度 | PII |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 契约版本 | `schema_version` | 同名 | integer | 是 | 当前只允许 `1` | — | 否 |
+| 契约版本 | `schema_version` | 同名 | integer | 是 | 已支持 `1/2`；v0.4 新增 `3` | — | 否 |
 | 项目 ID | `project_id` | 目录名 | string | 是 | 2–64 位小写字母/数字/`_`/`-` | — | 否 |
 | 标题 | `title` | 同名 | string | 是 | 1–120 字符 | 字符 | 否 |
 | 原始创意 | `source_idea` | 同名 | string | 是 | 1–2000 字符 | 字符 | 可能，用户输入不做自动检测 |
@@ -227,20 +313,34 @@ erDiagram
 | 引用图片路径 | `path` | 不单独存储 | string | 使用图片模式时是 | 相对 `script.yaml` 所在目录；禁止绝对路径和 `..`；扩展名 PNG/JPEG/WebP | — | 可能，用户图片内容 |
 | 引用图片哈希 | `sha256` | 同名 | string | 使用图片模式时是 | 64 位小写十六进制；文件内容必须匹配 | bytes | 否 |
 | 引用用途 | `purpose` | 同名 | enum | 多参考图片时是 | `character_identity`/`composition`/`style`；列表顺序定义 `Image 1..N` | — | 否 |
+| 媒体类型 | `kind` | 同名 | enum | schema v3 媒体是 | `image`/`video`/`audio` | — | 否 |
+| 参考视频 | `reference_videos[]` | 不单独存储 | array | 可选 | 0–3；MP4/MOV/WebM；单段 2–15s、合计≤15s；23.976–60fps | 秒/fps 0.001 | 可能，用户视频内容 |
+| 参考音频 | `reference_audios[]` | 不单独存储 | array | 可选 | 0–3；WAV/MP3/M4A；单段 2–15s、合计≤15s | 秒 0.001 | 可能，用户声音/语音 |
+| 项目契约版本 | `project_schema_version` | 同名 | integer | 项目是 | 当前只允许 `1` | — | 否 |
+| 目标成片时长 | `target_duration_seconds` | 同名 | number | 项目是 | >0；镜头 cut 时长之和须在目标 ±1s | 秒 0.001 | 否 |
+| 镜头 ID | `shot_id` | 目录/字段 | string | 镜头是 | `SCnn_SHnn[a-z]?`；项目内唯一且按数组顺序播放 | — | 否 |
+| 剪辑时长 | `cut_duration_seconds` | 同名 | number | 镜头是 | >0；不得大于 generation 时长 | 秒 0.001 | 否 |
+| 生成时长 | `generation_duration_seconds` | 投影为 `duration_seconds` | integer | 镜头是 | 5–15；不是机械的成片切块长度 | 秒 | 否 |
+| 镜头功能 | `story_function` | 同名 | string | 镜头是 | 1–240 字符；禁止只写“好看” | 字符 | 否 |
+| 首尾状态 | `start_state`/`end_state` | 同名 | string | 镜头是 | 各 1–500 字符；相邻镜头由 continuity 校验 | 字符 | 可能，依内容而定 |
+| 素材批准 | `asset_id/path/sha256` | `approvals.jsonl` | object | 人脸镜头是 | reviewer=`Wph`；只对该哈希有效；不得编码为可复用布尔值 | — | 否 |
+| 裁剪点 | `trim_in_seconds`/`trim_out_seconds` | assembly manifest | number | 成片镜头是 | `0≤in<out≤源时长` | 秒 0.001 | 否 |
+| 项目派生状态 | 不入 YAML | 运行时投影 | enum | 否 | `draft`/`awaiting_approval`/`in_progress`/`ready_to_assemble`/`succeeded`；只由镜头与成片状态计算 | — | 否 |
+| 拼接状态 | `status` | assembly run JSON | enum | 是 | `pending`/`running`/`succeeded`/`failed` | — | 否 |
 | 渲染状态 | `status` | 运行 JSON | enum | 是 | `prepared`/`queued`/`running`/`succeeded`/`failed`/`timed_out`；未知值当作不可恢复错误 | — | 否 |
 | 运行 ID | `run_id` | 文件名+内容 | uuid | 是 | UUID v4 | — | 否 |
 | Comfy 任务 ID | `prompt_id` | 运行 JSON | uuid/string | 否 | `queued` 后必填 | — | 否 |
 | MiniMax Token | 不得出现 | 只存本地进程环境 | secret string | 是（真实生成时） | `.env` 文件权限必须为 `0600`；日志和错误必须脱敏 | — | **密钥** |
 
-建机前扫描：只有 `ENT-RenderJob.status` 是多态生命周期字段，必须建机。`watermark` 是布尔配置；`ENT-VideoArtifact` 由 `RenderJob.succeeded` 投影产生，无独立状态机。
+建机前扫描：`ENT-RenderJob.status` 与 `ENT-Assembly.status` 是多态生命周期字段，必须建机。`ENT-ProductionProject` 的“项目派生状态”从镜头和 assembly 投影，不落盘、不另建机；`watermark` 是布尔配置；`ENT-VideoArtifact` 由 `RenderJob.succeeded` 投影产生，无独立状态机。批准是追加事件而非生命周期布尔值，避免模板或旧文件永久授权未来付费请求。
 
 ## 10. 权限与角色
 
 | 角色 \ 操作 | 排队 `API-001` | 监控 `API-002` | 历史 `API-003` | 下载 `API-004` | 节点探测 `API-005` | 密钥探测 `API-006` | 上传引用图 `API-REF-001` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ROLE-Operator` (Wph 本机账户) | ✓（需付费门） | ✓ | ✓ | ✓ | ✓ | ✓ | ✓（需资产校验） |
+| `ROLE-Operator` (Wph 本机账户) | ✓（需逐镜头付费门） | ✓ | ✓ | ✓ | ✓ | ✓ | ✓（需资产校验） |
 
-无其他角色和行级可见性。本工具无入站 API 鉴权；安全依赖 macOS 账户文件权限、`.env` 权限和 ComfyUI loopback 绑定。一旦需要 LAN/多用户，必须新增鉴权设计，不得复用本矩阵。
+同一本机账户还可执行 `API-MEDIA-001`（需资产校验）、`API-PROJECT-001`、`API-TEMPLATE-001` 和 `API-ASSEMBLY-001`；这些本地操作不获得或传递付费权限。无其他角色和行级可见性。本工具无入站 API 鉴权；安全依赖 macOS 账户文件权限、`.env` 权限和 ComfyUI loopback 绑定。一旦需要 LAN/多用户，必须新增鉴权设计，不得复用本矩阵。
 
 ## 11. 状态机
 
@@ -277,6 +377,31 @@ stateDiagram-v2
 | running → timed_out | 执行超时 | `now_gte_deadline ∧ no_terminal_result` | 保留 `prompt_id`，提示任务可能仍在远程运行 | CLI | 内部 `render.timeout` |
 
 `render.timeout` 不取消 H3 远程任务，因此禁止自动重提交；恢复必须使用已存 `prompt_id` 查询。
+
+v0.4 的“项目派生状态”不另行写入，枚举以数据字典为权威：由有序镜头与 assembly 计算；项目状态不能反向授权任何镜头。
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending : 源镜头清单已确定
+  pending --> running : 本地拼接开始 [all_sources_succeeded_and_hash_match]
+  pending --> failed : 前置校验失败 [source_missing_or_hash_mismatch]
+  running --> succeeded : MP4与manifest原子落盘 [output_nonempty]
+  running --> failed : 解码/编码/写入失败 [assembly_error]
+  succeeded --> [*]
+  failed --> [*]
+```
+
+Assembly 迁移表与上图 1:1（纯终态 `→[*]` 不列）：
+
+| 源 → 目标 | 事件 | 守卫(纯布尔) | 动作(副作用) | 谁触发 | 接口/事件 |
+| --- | --- | --- | --- | --- | --- |
+| [*] → pending | 源清单确定 | `source_list_nonempty` | 生成 assembly_id，原子写初始记录 | CLI | 内部 `assembly.prepare` |
+| pending → running | 拼接开始 | `all_sources_succeeded ∧ hashes_match ∧ trims_valid` | 创建 `.part`，初始化编码器 | CLI | `API-ASSEMBLY-001` |
+| pending → failed | 前置失败 | `source_missing ∨ hash_mismatch ∨ trim_invalid` | 记录稳定错误，不创建最终文件 | CLI | `API-ASSEMBLY-001` |
+| running → succeeded | 成片就绪 | `output_nonempty ∧ manifest_complete` | 复核源哈希，原子 rename MP4/manifest | CLI | `EVT:assembly_succeeded` |
+| running → failed | 本地拼接失败 | `decode_error ∨ encode_error ∨ write_error` | 删除 `.part`，保留脱敏错误 | CLI/PyAV | 内部 `assembly.failed` |
+
+`ENT-Assembly` 不允许从 failed 自动重试；用户修复源或配置后启动一个新的 assembly_id。拼接没有远程费用，但仍保留可审计的独立运行记录。
 
 ## 12. 关键流程时序
 
@@ -326,6 +451,39 @@ sequenceDiagram
   end
 ```
 
+逐镜头编排时序（v0.4 的成本约束权威）：
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Wph
+  participant Codex
+  participant CLI as video-flow CLI
+  participant Comfy as Local ComfyUI
+  participant H3 as metaso MiniMax H3 API
+  User->>Codex: 提供创意与目标时长
+  Codex->>CLI: 写 project.yaml、continuity、逐镜头脚本
+  CLI-->>User: validate/plan 报告镜头功能、景别、动作、cut/generation 时长
+  loop 每一个 shot_id，严格串行
+    Codex->>CLI: 物化当前镜头并展示已批准素材哈希
+    CLI-->>User: 展示当前镜头 prompt、引用顺序、规格与成本风险
+    alt 未收到该镜头明确批准
+      CLI-->>User: awaiting_approval；H3 创建请求=0
+    else 用户只批准当前镜头
+      User->>CLI: render-shot project.yaml shot_id --confirm-cost
+      CLI->>CLI: 校验关键帧批准、媒体、密钥、全局锁
+      CLI->>Comfy: 只提交当前镜头工作流
+      Comfy->>H3: 恰好一个创建请求
+      H3-->>CLI: 经 Comfy 返回该镜头结果
+      CLI-->>User: 当前镜头结果与 QC 信息
+      CLI-->>User: 仅展示下一镜头，重新等待批准
+    end
+  end
+  User->>CLI: assemble project.yaml
+  CLI->>CLI: 本地硬切拼接，H3 请求=0
+  CLI-->>User: 成片路径与 assembly manifest
+```
+
 ## 13. 页面与跳转地图
 
 N/A — 首版是纯 CLI 个人工具，无前端页面或路由。
@@ -347,6 +505,14 @@ CLI 以非零退出码表示失败；`--json` 模式必须输出 RFC 9457 兼容
 | `/errors/output-missing` | 200 | 22 | 任务成功但无可下载视频 | 保留历史元数据供排障 |
 | `/errors/reference-invalid` | N/A | 23 | 图片路径、类型、SHA-256 或模式组合无效 | 指向资产序号/字段；不上传、不提交 |
 | `/errors/reference-upload-failed` | 连接/4xx/5xx | 24 | 本地 ComfyUI 拒绝或未返回图片 input 引用 | 不调 `API-001`，保留 run_id |
+| `/errors/media-invalid` | N/A | 25 | 参考视频/音频路径、哈希、时长、FPS、格式或合计限制无效 | 指向媒体序号/字段；不复制、不提交 |
+| `/errors/media-stage-failed` | N/A | 26 | 复制或复制后哈希校验失败 | 清理临时副本；不调 `API-001` |
+| `/errors/keyframe-approval-required` | N/A | 27 | 有脸镜头未找到匹配当前哈希的人工批准 | 展示 asset_id/path/hash 后停止 |
+| `/errors/project-invalid` | N/A | 30 | 项目契约、镜头顺序、时长或连续性字段无效 | 显示字段路径；不物化、不提交 |
+| `/errors/shot-not-ready` | N/A | 31 | 镜头脚本/素材/前置镜头未满足守卫 | 显示缺项；不得跳到付费门 |
+| `/errors/template-unsafe` | N/A | 32 | 模板包含禁止文件、凭证字段或越界路径 | 拒绝保存/实例化并只报告文件路径 |
+| `/errors/assembly-source-invalid` | N/A | 40 | 源镜头缺失、未成功、哈希不符或裁剪越界 | 不创建最终 MP4 |
+| `/errors/assembly-failed` | N/A | 41 | 本地解码/重采样/编码失败 | 保留 assembly_id 与脱敏阶段信息 |
 
 排障关联：CLI 在网络操作前生成 `run_id`，作为日志、Problem Details `instance=/runs/{run_id}`、运行 JSON 和用户报障短码的统一关联 ID。日志必须通过结构化字段 allowlist 写入，不得打印 headers、`.env` 或 Key 节点完整输入。
 
@@ -360,6 +526,9 @@ CLI 以非零退出码表示失败；`--json` 模式必须输出 RFC 9457 兼容
 | 超时 | 单次远程生成 | 最多等待 1800s，与上游节点硬上限一致 |
 | 安全 | ComfyUI 监听 | 必须为 `127.0.0.1`；任何 `0.0.0.0`/LAN 配置在 MVP 中必须拒绝 |
 | 成本 | 真实 H3 请求 | 每次只能由显式付费门触发；测试套件 0 次真实请求 |
+| 成本 | 多镜头项目推进 | 每个 `--confirm-cost` 最多对应一个 shot_id、一个 `API-001`、一个 H3 创建请求；绝不自动推进 |
+| 媒体 | 本地参考预检 | 100% 在付费确认与 `API-001` 前完成；不合规素材产生 0 个 H3 请求 |
+| 拼接 | 20 个 15s 源镜头 | 本地拼接目标 < 10 分钟；不设置外部 SLA；内存峰值目标 < 2GB，按帧流式处理 |
 | 数据增长 | 运行记录和 MP4 | 超过 100 次或 10GB 时 CLI 警告，不自动删除用户文件 |
 | 兼容性 | macOS Apple Silicon | Python 3.12；首个已验证 ComfyUI 基线为 v0.30.0，升级需重跑节点契约探测 |
 
@@ -374,6 +543,9 @@ CLI 以非零退出码表示失败；`--json` 模式必须输出 RFC 9457 兼容
 | 提交成功但 CLI 在写 `prompt_id` 前崩溃 | CLI / ComfyUI | 不自动重提交；输出 `run_id`并指导查 queue/history | `API-001` 无幂等键，付费优先防重 |
 | WebSocket 断线与任务完成同时发生 | `API-002` / `API-003` | 以 history 终态为准，只下载一次 | `prompt_id` + 输出路径存在性检查 |
 | 两次运行使用同一 `output_name` | run A / run B | 各自保存在独立 `runs/{run_id}/`，不覆盖 | `run_id` 目录唯一 |
+| 用户在镜头 A 成功后未批准镜头 B | project/CLI | B 保持 awaiting_approval，提交数不增加 | `REQ-COST-001/002`；费用批准不持久化复用 |
+| 模板保存与项目运行同时发生 | template/store | 只按 allowlist 读取稳定项目文件，不复制 `.part`/runs/approvals | 临时目录 + 原子 rename；禁止清单 |
+| 拼接时源镜头被替换 | assembler/filesystem | 最终 rename 前再次核对 SHA-256；不发布混合来源成片 | `REQ-ASSEMBLY-002` |
 
 一致性承诺：本地 run record 在每次已知迁移后必须立即可读；WebSocket 是加速通道，ComfyUI history 是终态恢复依据。异步 H3 查询由上游节点执行；本 CLI 对提交采用 at-most-once 自动行为，禁止自动重试非幂等 POST。
 
@@ -385,12 +557,15 @@ CLI 以非零退出码表示失败；`--json` 模式必须输出 RFC 9457 兼容
 | MiniMax H3 自定义节点 `0d1c72b` + 本分支密钥补丁 | 组装 H3 请求、轮询和下载 | 上游无承诺 | 节点内创建 600s；查询 120s；总计 1800s；不重试创建 | 生成失败 | 保留记录，不自动改走直连 API |
 | metaso MiniMax H3 兼容 API | 远程付费推理 | SLA/配额未公开承诺 | 由上游节点按上述预算执行；创建不自动重试 | 可能已扣费但本地未获取结果 | 按 `prompt_id`/H3 task 日志人工查询，禁止盲目重提 |
 | Python 3.12 + uv | CLI 环境与锁定 | 本地工具 | 安装失败显式退出 | CLI 不可用 | 使用 `uv.lock` 重建，不修改系统 Python |
+| PyAV（由 orchestrator `uv.lock` 固定） | 参考媒体探测、本地解码/重采样/H.264/AAC 拼接 | 本地库，无外部 SLA | 单文件探测 10s；拼接不自动重试 | 媒体模式/拼接不可用，单镜头图片路径不受影响 | 失败在付费门前；回滚到上一锁定版本 |
 
 内部任务：本 CLI 无 cron 或独立 worker，但状态机中的前台截止任务仍按同一名称登记。
 
 | 任务 | 触发 | 批量/互斥 | 超时 | 失败策略 | 对应告警 |
 | --- | --- | --- | --- | --- | --- |
 | `render.timeout` | 每次 render 的单调时钟达到 1800s | 单 run；受全局 `render.lock` 互斥 | 到点即迁移 `timed_out` | 保留 `prompt_id`；后续 status 命令通过 `API-003` 补查；禁止自动重提 | 连续 3 次失败/超时 → `RB-003` |
+| `assembly.prepare` | 用户运行 `assemble` 且源清单非空 | 单 assembly_id；不占付费锁 | 本地前置目标 <1s | 任一源/哈希/裁剪无效即进入 failed，不创建最终文件 | N/A — 本地即时返回错误 |
+| `assembly.failed` | PyAV 解码/编码/写入抛错 | 单 assembly_id | 跟随前台进程 | 删除 `.part`、保留脱敏错误；不自动重试 | N/A — 本地即时返回错误 |
 
 ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立 worker。
 
@@ -418,16 +593,46 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   - Decision：当 `MINIMAX_H3_TOKEN`/`MINIMAX_H3_BASE_URL` 存在时必须优先于节点输入；CLI 模板 token 恒为空；异常只报“缺失”不回显。无环境变量时保留上游 UI 用法，但 CLI 路径不允许 UI token。
   - Alternatives：CLI 每次注入 token（被否：进入工作流/历史）；macOS Keychain（首版被否：增加平台适配，可作后续加固）。
   - Consequences：需对 Key 解析优先级和日志脱敏写测试；`.env` 仍是本地敏感文件。
-- **`ADR-005` MVP 只生成一个文本驱动短片** — Status: Accepted
+- **`ADR-005` 首个 MVP 只生成一个文本驱动短片** — Status: Accepted for v0.1；v0.4 拟由 `ADR-007`/`ADR-009` 扩展
   - Context：需先以最小付费范围验证完整闭环。
   - Decision：一份脚本对应一次 5–15s 文生视频请求和一个 MP4。
   - Alternatives：多镜头批量（被否：费用/状态管理扩大）；首尾帧（被否：超出首个纵向切片）。
-  - Consequences：不引入 FFmpeg 或素材上传契约。
+  - Consequences：该决定已完成首个纵向验证；v1/v2 单镜头接口继续兼容，多镜头不改变“一份付费脚本对应一次请求”的边界。
 - **`ADR-006` 已批准图片使用 Tensor 节点而非把 data URI 塞进 prompt history** — Status: Accepted
   - Context：H3 URL 节点可接受 data URI，但会把完整图片 base64 写进 ComfyUI prompt/history；只在提示词描述图片又不能证明服务实际收到素材。
   - Decision：本地图片先通过 `API-REF-001` 进入 ComfyUI input，再由 `LoadImage` 连到 Tensor I2V/R2V 节点；节点上传到 MiniMax `/v1/files/upload` 并把 `mm_file://{file_id}` 作为带 role 的 content 项提交。schema v1 文生视频保持兼容，v2 承载图片模式。
   - Alternatives：URL 节点+data URI（被否：历史膨胀和隐私复制）；公开 URL（被否：需要额外托管）；只在 prompt 写“参考图”（被否：没有机器证据且 API 未收到图片）。
   - Consequences：适配器新增一次无费用的本地图片上传；真实付费前必须对 `API-REF-001` 和模式对应节点做探测。
+- **`ADR-007` 多镜头项目与单镜头付费脚本分层** — Status: Proposed
+  - Context：长视频需要共享连续性和顺序，但现有一份脚本=一次付费任务的安全边界已经验证。
+  - Decision：新增 `project.yaml` 聚合镜头计划；每个 shot 单独物化现有形态的 `script.yaml` 并进入原 render seam，不提供 batch render。
+  - Alternatives：把 shots 直接塞进现有脚本并一次循环提交（被否：扩大误付费半径）；只用 Markdown 分镜（被否：不能机械校验/拼接）。
+  - Consequences：需新增项目契约与投影器，但保留 v1/v2 单镜头兼容和全局付费锁。
+- **`ADR-008` 逐镜头费用批准是一次性命令能力** — Status: Accepted（用户于 2026-08-21 选择“逐镜头批准”）
+  - Context：用户选择“逐镜头批准”，任何预先批准整个项目都会把多个非幂等请求合并成一个风险决定。
+  - Decision：`--confirm-cost` 只对命令中唯一 shot_id 的当前一次提交有效，不写入项目/模板；终态后下一镜头重新等待确认。
+  - Alternatives：批准整个项目或场景（被否：用户明确拒绝）；保存 `approved=true`（被否：旧文件可静默授权未来请求）。
+  - Consequences：交互次数增加，但意外费用上限降为一个镜头。
+- **`ADR-009` 按叙事 pivot 与运动预算拆镜** — Status: Proposed
+  - Context：H3 单次上限 15s，但机械每 15s 切块会在动作中间断裂，并把多动作/多机位塞入一次生成。
+  - Decision：Codex 先写 beat sheet，再在承诺点、动作结果或场景/人物变化处分镜；每镜头一个主要动作、一个摄影机行为，脸部/手部镜头优先 3–5s 成片并使用 5–15s 生成素材，环境镜头可更长。
+  - Alternatives：固定 15s 分块（被否：不尊重剪辑动机）；使用 H3 一条 prompt 内写多个时间段（被否：当前 MiniMax/H3 节点未暴露可靠多镜头时间轴控制）。
+  - Consequences：30s 可能远多于 2 个请求；项目计划必须明确镜头数与成本风险，且每镜头分别批准。
+- **`ADR-010` 视频/音频用隔离复制进入 ComfyUI input** — Status: Proposed
+  - Context：固定 ComfyUI 的 `LoadVideo`/`LoadAudio` 从 input 目录读取，而 `/upload/image` 只承诺图片接口；公开 URL 或 data URI 会扩大隐私/历史体积。
+  - Decision：本地预检后复制到 run 隔离目录，以 `LoadVideo.file`/`LoadAudio.audio` 连线；复制后复核哈希，终态清理。
+  - Alternatives：复用 `/upload/image`（被否：未承诺通用媒体）；公开 URL（被否：额外托管）；data URI（被否：prompt/history 膨胀）。
+  - Consequences：只支持项目自带运行时目录，远程 ComfyUI 继续是非目标。
+- **`ADR-011` 模板采用安全快照而非代码式字符串模板** — Status: Proposed
+  - Context：用户要复用已验证工作流，但任意占位符求值会引入路径逃逸、凭证复制和难以预测的脚本变形。
+  - Decision：模板保存项目定义与 allowlist 素材；实例化只重写 project_id/title/source_idea，并重置批准与运行。
+  - Alternatives：Jinja/Python 表达式模板（被否：执行面过大）；复制整个项目目录（被否：携带运行和批准）。
+  - Consequences：首版参数化能力有限，但结果可校验且行为直观。
+- **`ADR-012` PyAV 本地硬切拼接** — Status: Proposed
+  - Context：需要不调用 H3 的本地成片，系统未锁定外部 ffmpeg 可执行文件。
+  - Decision：在 orchestrator 锁定 PyAV，流式解码、统一 24fps/项目画幅与 H.264/AAC，v0.4 只做硬切；缺音轨补静音。
+  - Alternatives：依赖 Homebrew ffmpeg（被否：增加机器外依赖）；使用 ComfyUI 拼接图（被否：把本地后期与生成队列耦合）；直接 remux concat（被否：源编码/时间基不一定一致）。
+  - Consequences：首次同步增加媒体 wheel；需要实测 macOS arm64 编码器可用和 A/V 时长误差。
 
 ## 19. 验收 / 测试
 
@@ -504,9 +709,66 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   When 运行 validate 或 render
   Then 返回 /errors/reference-invalid
   And API-REF-001 与 API-001 调用次数均为 0
+
+场景: 参考视频和音频真实进入 R2V 节点 (REQ-MEDIA-001 / REQ-MEDIA-003 / REQ-MEDIA-004)
+  Given schema v3 声明哈希匹配的 3s MP4 和 3s WAV，并有至少一张图片或该视频
+  When 运行无费用 workflow 与节点请求捕获测试
+  Then 媒体被复制到本次 run 隔离目录且复制后哈希一致
+  And API-format 图包含 LoadVideo 到 reference_videos.video_0 的连线
+  And API-format 图包含 LoadAudio 到 reference_audios.audio_0 的连线
+  And H3 content 包含对应 mm_file URI 的 video/audio 项
+  And MiniMax 真实创建请求次数为 0
+
+场景: 不合规媒体在费用确认前失败 (REQ-MEDIA-002)
+  Given 参考视频为 1s、61fps、总视频超过 15s 或音频总长超过 15s 的任一情况
+  When 运行 validate 或 render-shot
+  Then 返回 /errors/media-invalid 并指出资产序号
+  And ComfyUI queue 与 H3 创建请求次数均为 0
+
+场景: Codex 项目按 pivot 形成可执行镜头 (REQ-PROJECT-001 / REQ-PROJECT-002)
+  Given 一个 30s 创意包含人物进入、发现和反应三个 beat
+  When Codex 写入 project.yaml 且 CLI validate
+  Then 每个镜头有 story_function、景别、一个主要动作、一个 camera_behavior、start/end state
+  And 每个 generation_duration_seconds 在 5–15
+  And cut 时长之和与目标时长误差不超过 1s
+  And 拆分点落在已声明 beat/pivot 而不是简单每 15s
+
+场景: 有脸镜头没有当前哈希关键帧批准不得生成 (REQ-PROJECT-003)
+  Given 镜头包含可辨认人脸且其 first frame 尚未批准或批准后文件已变化
+  When 运行 render-shot
+  Then 返回 /errors/keyframe-approval-required
+  And ComfyUI queue 与 H3 创建请求次数均为 0
+
+场景: 每个镜头必须单独批准费用 (REQ-COST-001 / REQ-COST-002)
+  Given 项目有 SH01 和 SH02 且 SH01 已成功
+  When 未对 SH02 再次提供 --confirm-cost 而查询 project next
+  Then SH02 为 awaiting_approval
+  And SH02 的 API-001 与 H3 创建请求次数均为 0
+  When 只对 SH02 运行一次 render-shot --confirm-cost
+  Then 最多产生一个 SH02 的 API-001 和一个 H3 创建请求
+
+场景: 模板实例化不继承权限与运行 (REQ-TEMPLATE-001 / REQ-TEMPLATE-002)
+  Given 一个含批准记录、runs、outputs 和声明素材的已验证项目
+  When 保存模板并实例化为新 project_id
+  Then 新项目包含项目定义与 allowlist 素材
+  And 不包含 approvals、runs、outputs、.env 或 Token
+  And 所有镜头重新等待素材/费用批准
+
+场景: 成功镜头在本地硬切成片 (REQ-ASSEMBLY-001 / REQ-ASSEMBLY-002)
+  Given 两个 succeeded 镜头及匹配的 run_id、SHA-256 和合法裁剪点
+  When 运行 assemble
+  Then 不调用 ComfyUI 或 H3
+  And 输出非空 H.264/AAC MP4 与 manifest
+  And manifest 中源顺序、run_id、裁剪点、源/输出 SHA-256 完整
+
+场景: 源镜头被替换时拒绝成片 (REQ-ASSEMBLY-002)
+  Given assembly 清单中的任一源 MP4 哈希已改变
+  When 运行 assemble
+  Then 返回 /errors/assembly-source-invalid
+  And 最终成片路径不存在且临时文件被清理
 ```
 
-测试策略：单元测试覆盖 Schema、状态迁移、密钥优先级、工作流构建和原子存储；集成测试使用本地 fake HTTP/WebSocket ComfyUI；契约测试对真实 `API-005` 执行无费用节点探测；E2E 只有一次经用户确认的 5s/768P 付费冒烟。
+测试策略：单元测试覆盖 Schema、项目投影、媒体探测、状态迁移、密钥优先级、工作流构建、模板 allowlist、拼接 manifest 和原子存储；集成测试使用本地 fake HTTP/WebSocket ComfyUI；契约测试对真实 `API-005`、`LoadVideo`、`LoadAudio` 以及自定义节点 H3 payload 执行无费用探测；v0.4 开发与验收默认 0 次真实 H3 创建请求。未来 live 镜头必须逐个重新获得用户批准，不能从本设计批准推导费用授权。
 
 ## 20. 埋点 / 分析事件
 
@@ -520,6 +782,11 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
 | `EVT:render_failed` | 渲染进入 failed/timed_out | run_id, stable_error_type, status | 端到端完成 |
 | `EVT:secret_guard_passed` | 密钥扫描通过 | run_id, scanned_file_count | 密钥零入库 |
 | `EVT:secret_guard_failed` | 密钥扫描发现命中 | run_id, file_path（不含密钥） | 密钥零入库 |
+| `EVT:asset_approved` | 用户批准当前内容哈希的角色图/关键帧 | project_id, asset_id, sha256_prefix, reviewer | 关键帧硬闸门 |
+| `EVT:shot_cost_approved` | 当前 render-shot 命令获得一次性确认 | run_id, project_id, shot_id, duration_seconds, resolution | 逐镜头成本隔离 |
+| `EVT:render_queued` | ComfyUI 返回当前镜头 prompt_id | run_id, project_id, shot_id, prompt_id | 逐镜头成本隔离、关键帧批准可追溯 |
+| `EVT:reference_payload_verified` | 无费用捕获证明媒体真实进入节点 content | mode, image_count, video_count, audio_count | 素材真实绑定 |
+| `EVT:assembly_succeeded` | 成片和 manifest 原子落盘 | assembly_id, project_id, source_count, duration_seconds, output_sha256 | 多镜头可重建 |
 
 ## 21. 可观测性 (SLI/SLO/告警)
 
@@ -541,17 +808,35 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
 
 N/A — 项目画像为个人本地工具，无对外用户、生产流量、Feature Flag 或灰度环。付费门是每次运行的安全守卫（见 `REQ-006`），不是发布开关。本地交付依“里程碑”的 mock 验证→无费用契约探测→一次经批准的 live smoke→Git tag 进行；应用回滚为切回上一个已验证 tag，数据层回滚 N/A（无数库/schema 迁移，且不自动删除用户 YAML/JSON/MP4）。
 
+v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N-A + 证据”）：
+
+| 检查项 | 当前 | 放行证据 |
+| --- | --- | --- |
+| v0.4 设计与 ADR-007–ADR-012 | 待用户批准 | 本文状态改为“已批准 v0.4”并记录批准日期 |
+| schema/project/媒体/模板/拼接测试 | 待实现 | pytest、ruff、format、design check 全绿 |
+| 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 待实现 | LoadVideo/LoadAudio 连线、`mm_file://` content 快照；H3 创建请求 0 |
+| 逐镜头费用隔离 | 待实现 | SH01 成功后 SH02 无新确认时 queue/create 均为 0 |
+| 用户文档与可复制 Codex 提示词 | 待实现 | README 与 `docs/CODEX_WORKFLOW.md` 命令冒烟通过 |
+| 应用回滚 | 已定义 | 切回 v0.3 最后已验证 commit/tag；不删除 v0.4 用户数据 |
+| 数据迁移回滚 | N/A — 无数据库 | v1/v2 继续只读/渲染，不自动改写 |
+
 ## 24. 契约同步与防漂移机制
 
 - “数据字典”是字段语义的唯一权威；`contracts/video-script.schema.json` 是入仓的可执行投影。Python 类型/校验器必须读取 Schema 或由它生成，禁止再手写一份枚举。
 - CI/本地 verify 必须校验 Schema 自身、有效/无效 fixture，并扫描工作流节点输入与 `API-005` 实际契约。
 - ComfyUI API-format 模板必须由一个按 `generation_mode` 分派的构建器填充脚本字段，测试以快照锁定 class_type、`LoadImage` 连线、引用顺序和输入映射；禁止在 CLI 多处修改原始 JSON。
 - `REQ-REF-004` 的无费用请求捕获必须覆盖两层：CLI→ComfyUI 的 `/prompt` 图，以及自定义节点→H3 的 `/v2/video_generation` content role；任何一层只靠文档或 prompt 文本都不得验收。
+- schema v3 与 `project.yaml` 必须分别有 JSON Schema 2020-12 投影、有效/无效 fixture 与 Python 构造防漂移测试；项目脚本物化的输出必须再次通过单镜头 schema。
+- `REQ-MEDIA-004` 必须锁定 `LoadVideo.file`/`LoadAudio.audio` 及 `reference_videos.video_N`/`reference_audios.audio_N` 的真实 API-format 名称，并在 ComfyUI 固定 commit 升级时重探测。
+- 拼接 manifest 的字段由数据字典唯一拥有，测试必须从 manifest 重新定位所有源文件并复核哈希，不能仅检查成片存在。
 - 上游节点或 ComfyUI 升级的 PR 必须先跑无费用 `API-005` 契约探测，不得用付费生成作为首个兼容检查。
 
 ## 25. 迁移 / 数据回填
 
-N/A — 新的个人工具，无数据库、存量脚本或 schema 迁移。
+- v1/v2 单镜头脚本保持可读可渲染；不自动改写。
+- v3 只在使用参考视频/音频时需要；图片-only 项目可继续使用 v2。
+- 现有 `projects/orange-cat-dance/` 作为单镜头项目保留；可通过显式 `project import-shot` 生成新的 `project.yaml`，导入不复制或伪造批准。
+- 模板和项目契约首版无存量数据；未来收紧字段须提升各自版本并提供只读旧版至少一个本地发布周期。
 
 ## 26. 里程碑
 
@@ -560,21 +845,32 @@ N/A — 新的个人工具，无数据库、存量脚本或 schema 迁移。
 3. M3 本地运行时：锁定 ComfyUI 安装、节点加载、`API-005` 无费用探测通过。
 4. M4 付费冒烟：用户配置 Token 并批准最终 prompt/规格后，一个 5s/768P MP4 生成与归档成功。
 5. M5 交付：完成代码评审、README、验收证据和本地 Git tag。
+6. M6 参考媒体：schema v3、本地媒体预检/隔离复制、真实 LoadVideo/LoadAudio 连线与 H3 payload 无费用捕获通过。
+7. M7 可复用项目：project schema、关键帧批准记录、模板 save/instantiate 与安全扫描通过。
+8. M8 长视频编排：Codex 产出 beat/pivot 镜头计划，CLI 逐镜头物化/next/render-shot 且逐镜头费用测试通过。
+9. M9 本地成片：PyAV 两镜头硬切、音轨/静音处理、manifest 重建与故障原子性通过。
+10. M10 集成演练：使用合成素材和 fake adapter 完成“模板实例化→逐镜头确认模拟→本地成片”，真实 H3 创建请求 0。
 
 ## 27. 上线后度量与复盘
 
-完成首个 live smoke 后必须回写“成功指标”的三项实际值，记录生成时长、下载大小、服务错误和人工重工。若发生意外重复扣费或 Token 泄漏，必须停止新任务并做无责复盘，行动项写入 `WORK_ITEMS.md`。
+首个 live smoke 已回写运行证据；v0.4 M10 后必须回写新增四项指标的实际值、媒体探测耗时、拼接耗时/峰值内存和人工重工。若发生意外重复扣费或 Token 泄漏，必须停止新任务并做无责复盘，行动项写入 `WORK_ITEMS.md`。
 
 ## 28. 风险与开放问题
 
 | 类型 | 描述 | 负责人 | 何时需拍板 |
 | --- | --- | --- | --- |
 | 已解决 | `ADR-004` 和“总体架构”中 Python/API、数据、AI 安全、安全隐私、本地部署的项目级临时规范已于 2026-08-21 获用户批准 | Wph | 已拍板 |
-| 阻塞 | 本机尚未安装 ComfyUI；需下载较大的 PyTorch/运行时依赖 | Wph/Codex | M3 |
-| 阻塞 | 真实 metaso Token/余额未验证；不得在设计或自动测试中索要或使用 | Wph | M4 付费冒烟前 |
-| 兼容风险 | 节点 README 的 ComfyUI v0.30.0 与 `requires-comfyui >=1.0.0` 矛盾；必须以真实节点加载/`API-005` 为证据 | Codex | M3 |
-| 外部风险 | metaso 的 SLA、任务失败是否扣费、返回格式边界未有可机械验证的官方契约 | Wph/Codex | M4 前先用无费用账户/文档检查，仍不确定则只做一次冒烟 |
+| 已解决 | 本机已安装并锁定 ComfyUI v0.30.0，真实节点加载和 `API-005` 已完成无费用验证 | Wph/Codex | M3 已完成 |
+| 已解决 | 本地 Token 配置与一次 I2V 付费冒烟已验证；设计/自动测试仍不得读取或回显 Token | Wph | M4 已完成 |
+| 兼容风险 | 节点 README 的 ComfyUI v0.30.0 与 `requires-comfyui >=1.0.0` 矛盾；当前固定基线已通过，未来升级仍必须以真实节点加载/`API-005` 为证据 | Codex | 每次运行时升级前 |
+| 外部风险 | metaso 的 SLA、任务失败是否扣费、返回格式边界未有可机械验证的官方契约 | Wph/Codex | 每个未来付费镜头先做无费用探测并单独批准，仍禁止自动重试 |
 | 内容风险 | 提示词可包含个人信息、受限内容或他人权利素材；MVP 无自动内容审核 | Wph | 每次付费门由用户检查最终 prompt |
 | 隐私风险 | 参考图片会上传给 metaso/MiniMax；付费门必须展示相对路径、SHA-256 前缀、用途和顺序，用户批准即表示确认有权上传 | Wph | 每次含引用素材的付费提交前 |
-| 后续范围 | 上游 R2V 支持最多 3 个参考视频和 3 段音频、各自总时长 15s；v0.3 尚未实现本地载入/上传与时长探测 | Wph/Codex | 图片纵向切片通过后进入下一工作项 |
+| 已核对边界 | 上游 R2V 支持最多 3 个参考视频和 3 段音频、各自总时长 15s；v0.4 将按 `REQ-MEDIA-*` 实现，设计批准前仍不得声称 CLI 已支持 | Wph/Codex | M6 |
 | 安全风险 | `.env` 是明文本地密钥；macOS Keychain 加固未纳入 MVP | Wph | 首个成功冒烟后评估 |
+| 待批准 | `ADR-007`–`ADR-012`、新增契约和 M6–M10 尚未获得用户设计批准，不能开始生产实现 | Wph | 本设计评审结束 |
+| 成本风险 | 30s 视频不等于固定 2 次请求；按动作/景别拆镜后可能需要更多 5–15s 生成及重做 | Wph/Codex | 计划阶段展示镜头数；每镜头再批准 |
+| 连续性风险 | 上一镜头尾帧直接作为下一镜头首帧会继承漂移 | Wph/Codex | 先做 QC；只有干净尾帧才提取为候选关键帧，并再次批准 |
+| 隐私风险 | 参考视频/音频会由节点上传给 metaso/MiniMax | Wph | 每镜头付费门展示媒体路径、哈希前缀、类型、时长、顺序和用途 |
+| 本地依赖风险 | PyAV 的 macOS arm64 wheel/编码器能力可能随版本变化 | Codex | WI-011 首先做无费用安装与 2 段合成夹具探针，失败则回到设计评审而非临时装 Homebrew ffmpeg |
+| 画面风险 | 硬切要求相邻镜头在主体位置、运动方向、光线、状态、视线一致并在景别或角度上明确变化 | Codex/Wph | 项目 validate 报告 continuity warnings；关键帧审批时人工确认 |

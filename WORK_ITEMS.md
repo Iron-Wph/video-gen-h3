@@ -1,6 +1,6 @@
 # MiniMax H3 单镜头工作项
 
-> 设计基线：`DESIGN.md` v0.3（已批准）。远程 Issue 系统未配置，因此本文档是当前任务与证据的事实源。
+> 设计基线：`DESIGN.md` v0.3（已批准）+ v0.4-draft（评审中）。远程 Issue 系统未配置，因此本文档是当前任务与证据的事实源。v0.4 未获批准前，下列新工作项不得进入生产实现。
 
 ## WI-007 — 已批准图片的 I2V / R2V 无费用纵向切片
 
@@ -24,10 +24,57 @@
 
 ## WI-008 — 本地参考视频与音频
 
-- 状态：待批准开始
-- 目标：实现上游 R2V 已暴露的参考视频/音频本地载入、时长/FPS 校验、顺序绑定和无费用 payload 测试。
-- 关联设计：`DESIGN.md` 风险与开放问题“后续范围”；批准后补充独立 `REQ-REFMEDIA-*` 与接口契约。
-- 明确不做：在 WI-007 未闭环前声称 CLI 已支持参考视频/音频。
+- 状态：设计评审中（实现阻塞）
+- 目标：实现 schema v3 的本地参考视频/音频载入、PyAV 时长/FPS 校验、run 隔离复制、顺序绑定和无费用 payload 测试。
+- 关联设计：`REQ-MEDIA-001`–`REQ-MEDIA-004`；`API-MEDIA-001`；`ADR-010`。
+- 输入：最多 3 段视频、3 段音频的相对路径/SHA-256/用途；固定 ComfyUI `LoadVideo`/`LoadAudio` 契约。
+- 输出：schema v3；统一媒体模型；本地探测器；安全 staging；R2V 连线；H3 content 捕获测试。
+- 依赖：WI-007；v0.4 设计批准。
+- 明确不做：公开 URL/data URI、远程 ComfyUI、真实付费生成。
+- 验收条件：无效时长/FPS/合计在付费门前失败；有效素材真实连接到 autogrow 输入并成为 `mm_file://` content；真实 H3 创建请求 0。
+- 验证命令：完整 pytest/ruff；真实 ComfyUI `API-005`；自定义节点本地请求捕获。
+
+## WI-009 — 多镜头项目契约、关键帧批准与安全模板
+
+- 状态：设计评审中（实现阻塞）
+- 目标：让 Codex 写出的 `project.yaml` 可机械校验、逐镜头物化，并能把已验证项目安全保存/实例化为模板。
+- 关联设计：`REQ-PROJECT-001`、`REQ-PROJECT-003`、`REQ-TEMPLATE-001/002`；`API-PROJECT-001`、`API-TEMPLATE-001`；`ADR-007`、`ADR-011`。
+- 输入：项目元数据、continuity bible、asset registry、shots 与当前素材哈希。
+- 输出：`contracts/video-project.schema.json`；项目 validator/materializer；`approvals.jsonl`；template save/instantiate CLI。
+- 依赖：WI-008；v0.4 设计批准。
+- 明确不做：Jinja/Python 模板求值、复制 runs/outputs/批准、调用 LLM API。
+- 验收条件：人脸镜头无当前哈希批准时 0 queue；模板实例化只重写三项元数据且不继承权限/运行；所有物化脚本再次通过单镜头 schema。
+
+## WI-010 — Beat/Pivot 长视频拆镜与逐镜头执行
+
+- 状态：设计评审中（实现阻塞）
+- 目标：Codex 根据创意/目标时长自主设计节拍与镜头，CLI 校验拆镜约束并以 `next/render-shot` 严格逐镜头推进。
+- 关联设计：`REQ-PROJECT-001/002`、`REQ-COST-001/002`；`ADR-008`、`ADR-009`。
+- 输入：目标时长、节拍、镜头功能、景别/角度/运动、动作、首尾状态、引用素材。
+- 输出：逐镜头计划报告；确定性 shot script；project next/status；单 shot 费用确认事件。
+- 依赖：WI-009；v0.4 设计批准。
+- 明确不做：固定每 15s 机械切块、H3 多镜头 timestamp prompt、batch render、自动推进或自动重试。
+- 验收条件：每镜头 5–15s、一个主要动作/一个 camera behavior；cut 总时长误差≤1s；SH01 成功后 SH02 无新确认时创建请求 0。
+
+## WI-011 — PyAV 本地成片与可重建清单
+
+- 状态：设计评审中（实现阻塞）
+- 目标：把已成功镜头按裁剪点和顺序在本地统一编码并硬切为 H.264/AAC MP4，保存完整来源 manifest。
+- 关联设计：`REQ-ASSEMBLY-001/002`；`API-ASSEMBLY-001`；`ADR-012`。
+- 输入：成功 run_id、源 MP4/SHA-256、trim in/out、项目画幅/帧率。
+- 输出：原子成片、assembly run JSON、来源 manifest；无音轨时补静音。
+- 依赖：WI-010；PyAV macOS arm64 无费用探针；v0.4 设计批准。
+- 明确不做：淡化/特效/字幕/调色/非线性编辑器项目、真实付费生成。
+- 验收条件：两段合成夹具 A/V 可播放、时长在帧级容差内；源哈希变化不发布成片；全过程 ComfyUI/H3 请求 0。
+
+## WI-012 — 新功能零费用纵向演练与文档
+
+- 状态：设计评审中（实现阻塞）
+- 目标：使用合成图/视频/音频与 fake adapter 演练“模板实例化→镜头计划→逐镜头确认模拟→本地成片”。
+- 关联设计：M10 与全部 v0.4 验收场景。
+- 依赖：WI-008–WI-011。
+- 明确不做：任何真实 H3 创建请求；设计批准不等于未来镜头费用批准。
+- 验收条件：完整测试/lint/format/设计检查全绿；脱敏证据证明真实付费请求 0；README 提供可复制中文 Codex 提示词和逐镜头批准说明。
 
 ## WI-001 — 无费用 CLI 纵向切片
 
