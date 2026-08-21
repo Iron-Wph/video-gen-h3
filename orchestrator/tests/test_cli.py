@@ -50,3 +50,11 @@ def test_fake_render_command_returns_artifact(tmp_path, valid_script_data, write
     assert payload["review"]["prompt"] == valid_script_data["prompt"]
     assert payload["status"] == "succeeded"
     assert payload["artifact"]["size_bytes"] > 0
+
+
+def test_probe_rejects_non_loopback_endpoint_without_network(capsys):
+    exit_code = run(["--json", "probe", "--comfy-url", "http://example.com:8188"])
+
+    problem = json.loads(capsys.readouterr().err)
+    assert exit_code == 10
+    assert problem["type"] == "/errors/endpoint-not-approved"

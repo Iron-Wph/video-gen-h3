@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Codex-driven local orchestrator for MiniMax H3 ComfyUI workflows"
 requires-python = ">=3.12"
 dependencies = [
+  "aiohttp>=3.12,<4",
   "jsonschema>=4.25,<5",
   "pyyaml>=6.0,<7",
 ]
@@ -29,6 +30,9 @@ packages = ["src/video_flow"]
 addopts = "-q"
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+  "integration: local HTTP/WebSocket integration tests with no paid API calls",
+]
 
 [tool.ruff]
 line-length = 100

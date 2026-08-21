@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+import pytest
+from aiohttp import web
+
+from video_flow.adapters import REQUIRED_NODES, AiohttpComfyAdapter
+from video_flow.models import JobStatus
+from video_flow.service import render_script
+
+pytestmark = pytest.mark.integration
+
+
+async def _serve(app: web.Application) -> AsyncIterator[str]:
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    sockets = site._server.sockets  # noqa: SLF001
+    port = sockets[0].getsockname()[1]
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        await runner.cleanup()
+
+
+@pytest.fixture
+async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
+    counters = {"prompt": 0, "history": 0, "view": 0}
+    prompt_id = "local-prompt-1"
+    never_completes = False
+
+    async def object_info(_request: web.Request) -> web.Response:
+        return web.json_response({name: {} for name in REQUIRED_NODES})
+
+    async def health(_request: web.Request) -> web.Response:
+        return web.json_response({"configured": True, "base_url_origin": "https://metaso.cn"})
+
+    async def websocket(request: web.Request) -> web.WebSocketResponse:
+        assert request.query["clientId"]
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        await ws.close()
+        return ws
+
+    async def prompt(request: web.Request) -> web.Response:
+        nonlocal never_completes
+        counters["prompt"] += 1
+        payload = await request.json()
+        assert payload["client_id"]
+        assert payload["prompt"]
+        never_completes = any(
+            node.get("class_type") == "NeverCompletes" for node in payload["prompt"].values()
+        )
+        return web.json_response({"prompt_id": prompt_id, "number": 1, "node_errors": {}})
+
+    async def history(request: web.Request) -> web.Response:
+        counters["history"] += 1
+        assert request.match_info["prompt_id"] == prompt_id
+        if never_completes:
+            return web.json_response({})
+        return web.json_response(
+            {
+                prompt_id: {
+                    "status": {"completed": True, "status_str": "success"},
+                    "outputs": {
+                        "save": {
+                            "videos": [
+                                {
+                                    "filename": "result.mp4",
+                                    "subfolder": "",
+                                    "type": "output",
+                                }
+                            ]
+                        }
+                    },
+                }
+            }
+        )
+
+    async def view(request: web.Request) -> web.Response:
+        counters["view"] += 1
+        assert request.query["filename"] == "result.mp4"
+        return web.Response(body=b"\x00\x00\x00\x18ftypmp42integration-video")
+
+    app = web.Application()
+    app.router.add_get("/object_info", object_info)
+    app.router.add_get("/minimax_h3/health", health)
+    app.router.add_get("/ws", websocket)
+    app.router.add_post("/prompt", prompt)
+    app.router.add_get("/history/{prompt_id}", history)
+    app.router.add_get("/view", view)
+
+    async for base_url in _serve(app):
+        yield base_url, counters
+
+
+async def test_probe_reads_nodes_and_redacted_credential_health(fake_comfy):
+    base_url, _counters = fake_comfy
+
+    result = await AiohttpComfyAdapter(base_url).probe()
+
+    assert result.available_nodes == REQUIRED_NODES
+    assert result.configured is True
+    assert result.base_url_origin == "https://metaso.cn"
+
+
+async def test_websocket_disconnect_recovers_from_history_without_resubmit(fake_comfy):
+    base_url, counters = fake_comfy
+    adapter = AiohttpComfyAdapter(base_url, render_timeout=1, poll_interval=0.01)
+
+    events = [
+        event
+        async for event in adapter.render(
+            {"1": {"class_type": "SyntheticNode", "inputs": {}}},
+            "local-run-1",
+        )
+    ]
+
+    assert [event.status for event in events] == [
+        JobStatus.QUEUED,
+        JobStatus.RUNNING,
+        JobStatus.SUCCEEDED,
+    ]
+    assert events[-1].prompt_id == "local-prompt-1"
+    assert events[-1].video_bytes
+    assert counters == {"prompt": 1, "history": 1, "view": 1}
+
+
+async def test_real_adapter_path_writes_one_atomic_artifact(
+    fake_comfy, tmp_path, valid_script_data, write_script
+):
+    base_url, counters = fake_comfy
+
+    store = await render_script(
+        write_script(valid_script_data),
+        adapter=AiohttpComfyAdapter(base_url, render_timeout=1, poll_interval=0.01),
+        repo_root=tmp_path,
+        confirm_cost=True,
+    )
+
+    record = store.as_dict()
+    artifact = store.run_dir / valid_script_data["output_name"]
+    assert record["status"] == "succeeded"
+    assert [event["status"] for event in record["events"]] == [
+        "prepared",
+        "queued",
+        "running",
+        "succeeded",
+    ]
+    assert artifact.read_bytes().startswith(b"\x00\x00\x00\x18ftyp")
+    assert not artifact.with_suffix(".mp4.part").exists()
+    assert counters == {"prompt": 1, "history": 1, "view": 1}
+
+
+async def test_timeout_keeps_prompt_id_and_does_not_resubmit(fake_comfy):
+    base_url, counters = fake_comfy
+    adapter = AiohttpComfyAdapter(base_url, render_timeout=0.03, poll_interval=0.01)
+
+    events = [
+        event
+        async for event in adapter.render(
+            {"1": {"class_type": "NeverCompletes", "inputs": {}}},
+            "local-timeout-run",
+        )
+    ]
+
+    assert [event.status for event in events] == [
+        JobStatus.QUEUED,
+        JobStatus.TIMED_OUT,
+    ]
+    assert events[-1].prompt_id == "local-prompt-1"
+    assert counters["prompt"] == 1
+    assert counters["history"] >= 1
+    assert counters["view"] == 0
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "https://127.0.0.1:8188",
+        "http://example.com:8188",
+        "http://127.0.0.1:8188/path",
+        "http://user:pass@127.0.0.1:8188",
+    ],
+)
+def test_adapter_rejects_non_plain_loopback_origins(base_url):
+    with pytest.raises(ValueError, match="loopback"):
+        AiohttpComfyAdapter(base_url)

@@ -51,7 +51,7 @@
 
 ## WI-003 — 真实 ComfyUI 适配器（不调 H3）
 
-- 状态：待办
+- 状态：已完成
 - 目标：实现 `API-001`–`API-006` 的 HTTP/WebSocket/history/download 适配器及断线恢复。
 - 关联设计：`REQ-003`、`REQ-004`、`REQ-006`、`REQ-007`；`ENT-RenderJob` 状态机。
 - 输入：WI-001 模块接口，WI-002 健康端点。
@@ -62,6 +62,11 @@
 - 发布目标：本地集成测试，0 付费请求。
 - 验证命令：`uv run --project orchestrator pytest -m integration`。
 - 预期证据：状态迁移快照；断线恢复时 submit 计数仍为 1。
+- 完成证据（2026-08-21）：
+  - `pytest -m integration` → `8 passed`；完整套件 → `29 passed`，全部使用本机临时 HTTP/WebSocket 服务。
+  - WebSocket 主动断开后状态经 history 恢复为 `queued → running → succeeded`，`POST /prompt` 计数严格为 1。
+  - 下载计数严格为 1，最终 MP4 非空且目录无 `.part` 残留；超时事件保留原 `prompt_id`。
+  - 非 loopback、HTTPS、带凭证或路径的 ComfyUI 地址在发网前拒绝；本阶段 MiniMax 请求 0。
 
 ## WI-004 — 可重建本地 ComfyUI 运行时
 

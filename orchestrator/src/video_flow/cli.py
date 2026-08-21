@@ -10,11 +10,23 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from .adapters import FakeComfyAdapter
+from .adapters import AiohttpComfyAdapter, FakeComfyAdapter
 from .errors import VideoFlowError
 from .schema import discover_repo_root, load_script
 from .service import render_script, script_summary
 from .store import load_run_record
+
+
+def _real_adapter(base_url: str) -> AiohttpComfyAdapter:
+    try:
+        return AiohttpComfyAdapter(base_url)
+    except ValueError as exc:
+        raise VideoFlowError(
+            "/errors/endpoint-not-approved",
+            "ComfyUI endpoint is not approved",
+            str(exc),
+            10,
+        ) from exc
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -34,6 +46,14 @@ def _parser() -> argparse.ArgumentParser:
         help="Confirm exactly one render submission after reviewing the printed prompt",
     )
     render.add_argument("--repo-root", type=Path, default=discover_repo_root())
+    render.add_argument(
+        "--comfy-url",
+        default="http://127.0.0.1:8188",
+        help="Loopback ComfyUI origin",
+    )
+
+    probe = subcommands.add_parser("probe", help="Probe local ComfyUI without rendering")
+    probe.add_argument("--comfy-url", default="http://127.0.0.1:8188")
 
     status = subcommands.add_parser("status", help="Read a local run record")
     status.add_argument("record", type=Path)
@@ -63,22 +83,35 @@ def run(argv: Sequence[str] | None = None) -> int:
         if args.command == "status":
             _emit(load_run_record(args.record), as_json=True)
             return 0
+        if args.command == "probe":
+            adapter = _real_adapter(args.comfy_url)
+            try:
+                result = asyncio.run(adapter.probe())
+            except Exception as exc:
+                raise VideoFlowError(
+                    "/errors/comfy-unreachable",
+                    "Local ComfyUI is unreachable",
+                    "The loopback ComfyUI probe failed; no workflow was submitted.",
+                    10,
+                ) from exc
+            _emit(
+                {
+                    "configured": result.configured,
+                    "base_url_origin": result.base_url_origin,
+                    "available_nodes": sorted(result.available_nodes),
+                },
+                as_json=True,
+            )
+            return 0
         if args.command == "render":
             script = load_script(args.script)
             review = script_summary(script)
             if not args.json:
                 _emit(review, as_json=False)
-            if not args.fake:
-                raise VideoFlowError(
-                    "/errors/comfy-unreachable",
-                    "Real ComfyUI adapter is not available yet",
-                    "WI-001 only supports --fake; no workflow was submitted.",
-                    10,
-                )
             store = asyncio.run(
                 render_script(
                     args.script,
-                    adapter=FakeComfyAdapter(),
+                    adapter=(FakeComfyAdapter() if args.fake else _real_adapter(args.comfy_url)),
                     repo_root=args.repo_root.resolve(),
                     confirm_cost=args.confirm_cost,
                 )
