@@ -1,14 +1,25 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
 from .adapters import REQUIRED_NODES, ComfyAdapter
-from .errors import VideoFlowError, cost_confirmation_required, node_incompatible, render_failed
+from .errors import (
+    VideoFlowError,
+    cost_confirmation_required,
+    node_incompatible,
+    output_missing,
+    render_failed,
+    render_timeout,
+)
+from .lock import paid_render_lock
 from .models import JobStatus, VideoScript
 from .schema import load_script
 from .store import RunStore
 from .workflow import build_t2v_workflow
+
+APPROVED_H3_ORIGINS = frozenset({"https://metaso.cn"})
 
 
 def script_summary(script: VideoScript) -> dict[str, Any]:
@@ -26,6 +37,7 @@ async def render_script(
     adapter: ComfyAdapter,
     repo_root: Path,
     confirm_cost: bool,
+    enforce_paid_lock: bool = False,
 ) -> RunStore:
     script = load_script(script_path)
     store = RunStore(repo_root, script)
@@ -44,50 +56,114 @@ async def render_script(
                 "The ComfyUI process reports configured=false.",
                 4,
             )
+        if probe.base_url_origin not in APPROVED_H3_ORIGINS:
+            store.transition(
+                JobStatus.FAILED,
+                error={"type": "/errors/endpoint-not-approved"},
+            )
+            raise VideoFlowError(
+                "/errors/endpoint-not-approved",
+                "MiniMax H3 endpoint is not approved",
+                "The configured service origin is not approved for paid submission.",
+                5,
+            )
         if not confirm_cost:
             raise cost_confirmation_required()
 
-        workflow = build_t2v_workflow(script, store.run_id)
-        async for event in adapter.render(workflow, store.run_id):
-            if event.status is JobStatus.QUEUED:
-                store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)
-            elif event.status is JobStatus.RUNNING:
-                store.transition(JobStatus.RUNNING, prompt_id=event.prompt_id)
-            elif event.status is JobStatus.SUCCEEDED:
-                if not event.video_bytes:
-                    store.transition(
-                        JobStatus.FAILED,
-                        prompt_id=event.prompt_id,
-                        error={"type": "/errors/output-missing"},
-                    )
-                    raise render_failed("ComfyUI reported success without a video output.")
-                artifact = store.write_video(script.output_name, event.video_bytes)
-                if event.output_metadata:
-                    artifact["source"] = event.output_metadata.get("source")
-                store.transition(
-                    JobStatus.SUCCEEDED,
-                    prompt_id=event.prompt_id,
-                    artifact=artifact,
-                )
-            elif event.status in {JobStatus.FAILED, JobStatus.TIMED_OUT}:
-                store.transition(
-                    event.status,
-                    prompt_id=event.prompt_id,
-                    error={
-                        "type": (
-                            "/errors/render-timeout"
-                            if event.status is JobStatus.TIMED_OUT
-                            else "/errors/render-failed"
+        lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
+        with lock:
+            workflow = build_t2v_workflow(script, store.run_id)
+            async for event in adapter.render(workflow, store.run_id):
+                if event.status is JobStatus.QUEUED:
+                    store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)
+                elif event.status is JobStatus.RUNNING:
+                    store.transition(JobStatus.RUNNING, prompt_id=event.prompt_id)
+                elif event.status is JobStatus.SUCCEEDED:
+                    if not event.video_bytes:
+                        store.transition(
+                            JobStatus.FAILED,
+                            prompt_id=event.prompt_id,
+                            error={"type": "/errors/output-missing"},
                         )
-                    },
-                )
-                raise render_failed(event.error_detail or f"Render ended as {event.status}.")
+                        raise output_missing("ComfyUI reported success without a video output.")
+                    artifact = store.write_video(script.output_name, event.video_bytes)
+                    if event.output_metadata:
+                        artifact["source"] = event.output_metadata.get("source")
+                    store.transition(
+                        JobStatus.SUCCEEDED,
+                        prompt_id=event.prompt_id,
+                        artifact=artifact,
+                    )
+                elif event.status in {JobStatus.FAILED, JobStatus.TIMED_OUT}:
+                    store.transition(
+                        event.status,
+                        prompt_id=event.prompt_id,
+                        error={
+                            "type": (
+                                "/errors/render-timeout"
+                                if event.status is JobStatus.TIMED_OUT
+                                else "/errors/render-failed"
+                            )
+                        },
+                    )
+                    detail = event.error_detail or f"Render ended as {event.status}."
+                    if event.status is JobStatus.TIMED_OUT:
+                        raise render_timeout(detail)
+                    raise render_failed(detail)
         if store.status is not JobStatus.SUCCEEDED:
             raise render_failed("ComfyUI event stream ended before a terminal result.")
         return store
-    except VideoFlowError:
+    except VideoFlowError as exc:
+        if store.status is JobStatus.PREPARED and exc.error_type != (
+            "/errors/cost-confirmation-required"
+        ):
+            store.transition(JobStatus.FAILED, error={"type": exc.error_type})
+        exc.run_id = store.run_id
         raise
     except Exception as exc:
         if store.status in {JobStatus.PREPARED, JobStatus.QUEUED, JobStatus.RUNNING}:
             store.transition(JobStatus.FAILED, error={"type": "/errors/render-failed"})
-        raise render_failed(str(exc)) from exc
+        error = render_failed(str(exc))
+        error.run_id = store.run_id
+        raise error from exc
+
+
+async def recover_run(record_path: Path, *, adapter: ComfyAdapter) -> RunStore:
+    store = RunStore.open(record_path)
+    if store.status is not JobStatus.TIMED_OUT:
+        return store
+    record = store.as_dict()
+    prompt_id = record.get("prompt_id")
+    if not isinstance(prompt_id, str) or not prompt_id:
+        error = render_failed("Timed-out run has no prompt_id for history recovery.")
+        error.run_id = store.run_id
+        raise error
+    try:
+        event = await adapter.recover(prompt_id)
+    except Exception as exc:
+        error = render_failed("ComfyUI history recovery failed without resubmitting.")
+        error.run_id = store.run_id
+        raise error from exc
+    if event is None:
+        return store
+    if event.status is JobStatus.FAILED:
+        store.transition(
+            JobStatus.FAILED,
+            prompt_id=prompt_id,
+            error={"type": "/errors/render-failed"},
+        )
+        return store
+    if event.status is not JobStatus.SUCCEEDED or not event.video_bytes:
+        error = output_missing("Recovered history has no downloadable video output.")
+        error.run_id = store.run_id
+        raise error
+    output_name = str(record["spec"]["output_name"])
+    if Path(output_name).name != output_name or not output_name.endswith(".mp4"):
+        error = output_missing("Recovered run has an invalid local output name.")
+        error.run_id = store.run_id
+        raise error
+    artifact = store.write_video(output_name, event.video_bytes)
+    if event.output_metadata:
+        artifact["source"] = event.output_metadata.get("source")
+    store.transition(JobStatus.SUCCEEDED, prompt_id=prompt_id, artifact=artifact)
+    return store

@@ -89,7 +89,9 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
                     "status": {"completed": True, "status_str": "success"},
                     "outputs": {
                         "save": {
-                            "videos": [
+                            # ComfyUI v0.30 SaveVideo uses PreviewVideo, whose
+                            # history key is named "images" even for MP4 files.
+                            "images": [
                                 {
                                     "filename": "result.mp4",
                                     "subfolder": "",

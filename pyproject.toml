@@ -16,4 +16,4 @@ Repository = "https://github.com/meta-sota/ComfyUI-MiniMaxH3-API"
 [tool.comfy]
 PublisherId = "miaodl"
 DisplayName = "MiniMax H3 Direct"
-requires-comfyui = ">=1.0.0"
+requires-comfyui = ">=0.30.0"

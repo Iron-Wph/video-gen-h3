@@ -11,6 +11,7 @@ class VideoFlowError(Exception):
     detail: str
     exit_code: int
     extra: dict[str, Any] | None = None
+    run_id: str | None = None
 
     def __str__(self) -> str:
         return self.detail
@@ -21,8 +22,10 @@ class VideoFlowError(Exception):
             "title": self.title,
             "detail": self.detail,
         }
-        if run_id:
-            problem["instance"] = f"/runs/{run_id}"
+        resolved_run_id = run_id or self.run_id
+        if resolved_run_id:
+            problem["instance"] = f"/runs/{resolved_run_id}"
+            problem["run_id"] = resolved_run_id
         if self.extra:
             problem.update(self.extra)
         return problem
@@ -63,4 +66,31 @@ def render_failed(detail: str) -> VideoFlowError:
         "Video generation failed",
         detail,
         20,
+    )
+
+
+def queue_rejected(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/queue-rejected",
+        "ComfyUI rejected the workflow",
+        detail,
+        12,
+    )
+
+
+def render_timeout(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/render-timeout",
+        "Video generation timed out",
+        detail,
+        21,
+    )
+
+
+def output_missing(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/output-missing",
+        "ComfyUI produced no downloadable video",
+        detail,
+        22,
     )

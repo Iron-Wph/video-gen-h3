@@ -5,11 +5,13 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import aiohttp
 
+from .errors import queue_rejected
 from .models import JobStatus, ProbeResult, RenderEvent
 
 REQUIRED_NODES = frozenset({"MiniMaxH3KeyNode", "MiniMaxH3TextToVideoNode", "SaveVideo"})
@@ -20,6 +22,8 @@ class ComfyAdapter(Protocol):
 
     def render(self, workflow: dict[str, Any], run_id: str) -> AsyncIterator[RenderEvent]: ...
 
+    async def recover(self, prompt_id: str) -> RenderEvent | None: ...
+
 
 class AiohttpComfyAdapter:
     """Loopback-only adapter for ComfyUI's HTTP and WebSocket APIs."""
@@ -29,7 +33,7 @@ class AiohttpComfyAdapter:
         base_url: str = "http://127.0.0.1:8188",
         *,
         render_timeout: float = 1800,
-        poll_interval: float = 1,
+        poll_interval: float = 2,
     ) -> None:
         parsed = urlsplit(base_url.rstrip("/"))
         if (
@@ -65,7 +69,7 @@ class AiohttpComfyAdapter:
 
     async def render(self, workflow: dict[str, Any], run_id: str) -> AsyncIterator[RenderEvent]:
         deadline = time.monotonic() + self.render_timeout
-        timeout = aiohttp.ClientTimeout(total=None, connect=5, sock_connect=5)
+        timeout = aiohttp.ClientTimeout(total=None, connect=5, sock_connect=5, sock_read=5)
         client_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"video-flow:{run_id}"))
         prompt_id: str | None = None
         running_emitted = False
@@ -108,6 +112,7 @@ class AiohttpComfyAdapter:
                     elif event_type == "executing" and data.get("node") is None:
                         break
 
+            poll_delay = self.poll_interval
             while time.monotonic() < deadline:
                 recovered = await self._recover_from_history(session, prompt_id)
                 if recovered is not None:
@@ -116,7 +121,8 @@ class AiohttpComfyAdapter:
                         yield RenderEvent(JobStatus.RUNNING, prompt_id=prompt_id)
                     yield recovered
                     return
-                await asyncio.sleep(min(self.poll_interval, max(0, deadline - time.monotonic())))
+                await asyncio.sleep(min(poll_delay, max(0, deadline - time.monotonic())))
+                poll_delay = min(10, poll_delay * 2.5)
 
         yield RenderEvent(
             JobStatus.TIMED_OUT,
@@ -124,25 +130,37 @@ class AiohttpComfyAdapter:
             error_detail="Timed out while waiting for ComfyUI history.",
         )
 
+    async def recover(self, prompt_id: str) -> RenderEvent | None:
+        timeout = aiohttp.ClientTimeout(total=125, connect=5, sock_connect=5, sock_read=120)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            return await self._recover_from_history(session, prompt_id)
+
     async def _queue_prompt(
         self,
         session: aiohttp.ClientSession,
         workflow: dict[str, Any],
         client_id: str,
     ) -> str:
-        async with session.post(
-            f"{self.base_url}/prompt",
-            json={"prompt": workflow, "client_id": client_id},
-        ) as response:
-            self._raise_for_status(response, "queue prompt")
-            payload = await response.json()
+        try:
+            async with session.post(
+                f"{self.base_url}/prompt",
+                json={"prompt": workflow, "client_id": client_id},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                if response.status < 200 or response.status >= 300:
+                    raise queue_rejected(
+                        f"ComfyUI queue request failed with HTTP {response.status}."
+                    )
+                payload = await response.json()
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            raise queue_rejected("ComfyUI queue failed before acknowledgement.") from exc
         if not isinstance(payload, dict):
-            raise RuntimeError("ComfyUI queue response is invalid.")
+            raise queue_rejected("ComfyUI queue response is invalid.")
         if payload.get("node_errors"):
-            raise RuntimeError("ComfyUI rejected the workflow node contract.")
+            raise queue_rejected("ComfyUI rejected the workflow node contract.")
         prompt_id = payload.get("prompt_id")
         if not isinstance(prompt_id, str) or not prompt_id:
-            raise RuntimeError("ComfyUI queue response has no prompt_id.")
+            raise queue_rejected("ComfyUI queue response has no prompt_id.")
         return prompt_id
 
     async def _recover_from_history(
@@ -181,15 +199,28 @@ class AiohttpComfyAdapter:
     async def _download_output(
         self, session: aiohttp.ClientSession, output_ref: dict[str, str]
     ) -> bytes:
-        async with session.get(f"{self.base_url}/view", params=output_ref) as response:
-            self._raise_for_status(response, "download output")
-            value = await response.read()
-        if not value:
-            raise RuntimeError("ComfyUI returned an empty video output.")
-        return value
+        last_error: Exception | None = None
+        for _attempt in range(3):
+            try:
+                async with session.get(
+                    f"{self.base_url}/view",
+                    params=output_ref,
+                    timeout=aiohttp.ClientTimeout(total=120),
+                ) as response:
+                    self._raise_for_status(response, "download output")
+                    value = await response.read()
+                if not value:
+                    raise RuntimeError("ComfyUI returned an empty video output.")
+                return value
+            except (aiohttp.ClientError, TimeoutError, RuntimeError) as exc:
+                last_error = exc
+        raise RuntimeError("ComfyUI output download failed after 3 attempts.") from last_error
 
     async def _get_json(self, session: aiohttp.ClientSession, path: str) -> dict[str, Any]:
-        async with session.get(f"{self.base_url}{path}") as response:
+        async with session.get(
+            f"{self.base_url}{path}",
+            timeout=aiohttp.ClientTimeout(total=5),
+        ) as response:
             self._raise_for_status(response, f"GET {path}")
             return await response.json()
 
@@ -215,17 +246,26 @@ class AiohttpComfyAdapter:
         for node_output in outputs.values():
             if not isinstance(node_output, dict):
                 continue
-            videos = node_output.get("videos")
-            if not isinstance(videos, list):
-                continue
-            for value in videos:
-                if not isinstance(value, dict) or not value.get("filename"):
+            for output_key in ("videos", "images"):
+                values = node_output.get(output_key)
+                if not isinstance(values, list):
                     continue
-                return {
-                    "filename": str(value["filename"]),
-                    "subfolder": str(value.get("subfolder") or ""),
-                    "type": str(value.get("type") or "output"),
-                }
+                for value in values:
+                    if not isinstance(value, dict) or not value.get("filename"):
+                        continue
+                    filename = str(value["filename"])
+                    if output_key == "images" and Path(filename).suffix.lower() not in {
+                        ".mp4",
+                        ".mov",
+                        ".mkv",
+                        ".webm",
+                    }:
+                        continue
+                    return {
+                        "filename": filename,
+                        "subfolder": str(value.get("subfolder") or ""),
+                        "type": str(value.get("type") or "output"),
+                    }
         return None
 
     @staticmethod
@@ -279,5 +319,13 @@ class FakeComfyAdapter:
             JobStatus.SUCCEEDED,
             prompt_id=prompt_id,
             video_bytes=fake_mp4,
+            output_metadata={"source": "fake", "network_requests": 0},
+        )
+
+    async def recover(self, prompt_id: str) -> RenderEvent | None:
+        return RenderEvent(
+            JobStatus.SUCCEEDED,
+            prompt_id=prompt_id,
+            video_bytes=b"\x00\x00\x00\x18ftypmp42video-flow-fake-recovery",
             output_metadata={"source": "fake", "network_requests": 0},
         )

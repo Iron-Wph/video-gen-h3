@@ -34,6 +34,7 @@ uv run --project orchestrator video-flow --json probe
 
 ```bash
 cp .env.example .env
+chmod 600 .env
 ```
 
 用本地编辑器填写 `.env` 中的 `MINIMAX_H3_TOKEN`。不要把 Token 发到 Codex 聊天、写进 YAML、粘进命令参数或提交到 Git。
@@ -124,7 +125,7 @@ uv run --project orchestrator video-flow render \
 - `configured=false`：检查本机 `.env`，然后执行 `comfy stop` 与 `comfy start`。不要把 Token 发到聊天中排查。
 - `missing_nodes` 非空：重新执行 `comfy setup`，重启后再 probe；查看 `.runtime/comfyui.log`。
 - `/errors/comfy-unreachable`：先运行 `comfy start`，再用 `lsof -nP -iTCP:8188 -sTCP:LISTEN` 确认只监听 `127.0.0.1`。
-- `timed_out`：不要直接再次 render。先用 run JSON 中的 `prompt_id` 在 ComfyUI history/队列核对原任务，避免重复计费。
+- `timed_out`：不要直接再次 render。运行 `video-flow status <run.json> --recover` 只查询 ComfyUI history 并下载已完成产物，不会重新提交。
 - 生成失败：保留 `run_id`、`prompt_id` 和脱敏错误；修复原因后仍需重新取得一次明确的费用批准。
 - 结束服务：执行 `uv run --project orchestrator video-flow --json comfy stop`。
 

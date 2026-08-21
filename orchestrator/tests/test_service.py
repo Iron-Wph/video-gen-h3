@@ -6,9 +6,11 @@ import uuid
 import pytest
 
 from video_flow.adapters import FakeComfyAdapter
-from video_flow.errors import VideoFlowError
-from video_flow.models import JobStatus
-from video_flow.service import render_script
+from video_flow.errors import VideoFlowError, queue_rejected
+from video_flow.models import JobStatus, ProbeResult, RenderEvent
+from video_flow.schema import load_script
+from video_flow.service import recover_run, render_script
+from video_flow.store import RunStore
 
 
 async def test_cost_gate_prevents_submission(tmp_path, valid_script_data, write_script):
@@ -23,6 +25,7 @@ async def test_cost_gate_prevents_submission(tmp_path, valid_script_data, write_
         )
 
     assert raised.value.error_type == "/errors/cost-confirmation-required"
+    assert raised.value.run_id
     assert adapter.submission_count == 0
     records = list((tmp_path / "projects" / "test-project" / "runs").glob("*/run.json"))
     assert len(records) == 1
@@ -59,3 +62,98 @@ async def test_fake_render_writes_video_and_sanitized_record(
         "running",
         "succeeded",
     ]
+
+
+class UnapprovedOriginAdapter(FakeComfyAdapter):
+    async def probe(self) -> ProbeResult:
+        return ProbeResult(
+            configured=True,
+            base_url_origin="https://example.invalid",
+            available_nodes=frozenset(
+                {"MiniMaxH3KeyNode", "MiniMaxH3TextToVideoNode", "SaveVideo"}
+            ),
+        )
+
+
+class QueueRejectedAdapter(FakeComfyAdapter):
+    async def render(self, workflow, run_id):
+        del workflow, run_id
+        self.submission_count += 1
+        if False:
+            yield RenderEvent(JobStatus.QUEUED)
+        raise queue_rejected("Synthetic queue rejection.")
+
+
+class TimeoutAdapter(FakeComfyAdapter):
+    async def render(self, workflow, run_id):
+        del workflow, run_id
+        self.submission_count += 1
+        yield RenderEvent(JobStatus.QUEUED, prompt_id="timeout-prompt")
+        yield RenderEvent(JobStatus.RUNNING, prompt_id="timeout-prompt")
+        yield RenderEvent(JobStatus.TIMED_OUT, prompt_id="timeout-prompt")
+
+
+async def test_unapproved_h3_origin_stops_before_submission(
+    tmp_path, valid_script_data, write_script
+):
+    adapter = UnapprovedOriginAdapter()
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_script(
+            write_script(valid_script_data),
+            adapter=adapter,
+            repo_root=tmp_path,
+            confirm_cost=True,
+        )
+
+    assert raised.value.error_type == "/errors/endpoint-not-approved"
+    assert raised.value.run_id
+    assert adapter.submission_count == 0
+
+
+@pytest.mark.parametrize(
+    ("adapter", "error_type", "stored_status"),
+    [
+        (QueueRejectedAdapter(), "/errors/queue-rejected", "failed"),
+        (TimeoutAdapter(), "/errors/render-timeout", "timed_out"),
+    ],
+)
+async def test_render_failures_keep_specific_problem_and_run_id(
+    tmp_path, valid_script_data, write_script, adapter, error_type, stored_status
+):
+    with pytest.raises(VideoFlowError) as raised:
+        await render_script(
+            write_script(valid_script_data),
+            adapter=adapter,
+            repo_root=tmp_path,
+            confirm_cost=True,
+        )
+
+    assert raised.value.error_type == error_type
+    assert raised.value.run_id
+    problem = raised.value.as_problem()
+    assert problem["run_id"] == raised.value.run_id
+    record = json.loads(
+        (
+            tmp_path / "projects" / "test-project" / "runs" / raised.value.run_id / "run.json"
+        ).read_text()
+    )
+    assert record["status"] == stored_status
+
+
+async def test_status_recovery_advances_timed_out_run_without_resubmit(
+    tmp_path, valid_script_data, write_script
+):
+    script = load_script(write_script(valid_script_data))
+    store = RunStore(tmp_path, script)
+    store.transition(JobStatus.QUEUED, prompt_id="recover-prompt")
+    store.transition(JobStatus.RUNNING, prompt_id="recover-prompt")
+    store.transition(JobStatus.TIMED_OUT, prompt_id="recover-prompt")
+    adapter = FakeComfyAdapter()
+
+    recovered = await recover_run(store.record_path, adapter=adapter)
+
+    assert recovered.status is JobStatus.SUCCEEDED
+    assert recovered.as_dict()["prompt_id"] == "recover-prompt"
+    assert recovered.as_dict()["artifact"]["size_bytes"] > 0
+    assert adapter.submission_count == 0

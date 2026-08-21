@@ -16,7 +16,7 @@ _ALLOWED_TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
     JobStatus.RUNNING: frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED, JobStatus.TIMED_OUT}),
     JobStatus.SUCCEEDED: frozenset(),
     JobStatus.FAILED: frozenset(),
-    JobStatus.TIMED_OUT: frozenset(),
+    JobStatus.TIMED_OUT: frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED}),
 }
 
 
@@ -59,6 +59,17 @@ class RunStore:
             "updated_at": now,
         }
         self._write()
+
+    @classmethod
+    def open(cls, record_path: Path) -> RunStore:
+        source = record_path.resolve()
+        record = json.loads(source.read_text(encoding="utf-8"))
+        store = cls.__new__(cls)
+        store.run_id = str(record["run_id"])
+        store.run_dir = source.parent
+        store.record_path = source
+        store._record = record
+        return store
 
     @property
     def status(self) -> JobStatus:

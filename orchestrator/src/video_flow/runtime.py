@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import time
 import urllib.request
@@ -94,6 +95,8 @@ def _dotenv(repo_root: Path) -> dict[str, str]:
     path = repo_root / ".env"
     if not path.exists():
         return {}
+    if stat.S_IMODE(path.stat().st_mode) != 0o600:
+        raise RuntimeError(".env must have file mode 0600 before credentials are loaded.")
     allowed = {"MINIMAX_H3_TOKEN", "MINIMAX_H3_BASE_URL"}
     values: dict[str, str] = {}
     for raw_line in path.read_text(encoding="utf-8").splitlines():

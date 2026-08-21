@@ -15,7 +15,7 @@ from .adapters import REQUIRED_NODES, AiohttpComfyAdapter, FakeComfyAdapter
 from .errors import VideoFlowError
 from .runtime import setup_runtime, start_runtime, stop_runtime
 from .schema import discover_repo_root, load_script
-from .service import render_script, script_summary
+from .service import recover_run, render_script, script_summary
 from .store import load_run_record
 
 
@@ -65,6 +65,12 @@ def _parser() -> argparse.ArgumentParser:
 
     status = subcommands.add_parser("status", help="Read a local run record")
     status.add_argument("record", type=Path)
+    status.add_argument(
+        "--recover",
+        action="store_true",
+        help="Query ComfyUI history for a timed-out run without resubmitting",
+    )
+    status.add_argument("--comfy-url", default="http://127.0.0.1:8188")
     return parser
 
 
@@ -89,7 +95,11 @@ def run(argv: Sequence[str] | None = None) -> int:
             _emit({"valid": True, **script_summary(script)}, as_json=args.json)
             return 0
         if args.command == "status":
-            _emit(load_run_record(args.record), as_json=True)
+            if args.recover:
+                store = asyncio.run(recover_run(args.record, adapter=_real_adapter(args.comfy_url)))
+                _emit(store.as_dict(), as_json=True)
+            else:
+                _emit(load_run_record(args.record), as_json=True)
             return 0
         if args.command == "comfy":
             actions = {
@@ -143,6 +153,7 @@ def run(argv: Sequence[str] | None = None) -> int:
                     adapter=(FakeComfyAdapter() if args.fake else _real_adapter(args.comfy_url)),
                     repo_root=args.repo_root.resolve(),
                     confirm_cost=args.confirm_cost,
+                    enforce_paid_lock=not args.fake,
                 )
             )
             _emit(
