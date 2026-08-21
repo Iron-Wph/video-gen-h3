@@ -53,6 +53,7 @@ async def test_fake_render_writes_video_and_sanitized_record(
     assert adapter.submission_count == 1
     assert store.status is JobStatus.SUCCEEDED
     assert artifact.stat().st_size > 0
+    assert record["artifact"]["sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
     assert record["status"] == "succeeded"
     assert record["prompt_id"]
     assert record["script_sha256"]

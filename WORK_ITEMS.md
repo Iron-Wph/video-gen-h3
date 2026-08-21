@@ -79,7 +79,7 @@
 
 ## WI-011 — PyAV 本地成片与可重建清单
 
-- 状态：待开始
+- 状态：已完成
 - 目标：把已成功镜头按裁剪点和顺序在本地统一编码并硬切为 H.264/AAC MP4，保存完整来源 manifest。
 - 关联设计：`REQ-ASSEMBLY-001/002`；`API-ASSEMBLY-001`；`ADR-012`。
 - 输入：成功 run_id、源 MP4/SHA-256、trim in/out、项目画幅/帧率。
@@ -87,6 +87,14 @@
 - 依赖：WI-010；PyAV macOS arm64 无费用探针；v0.4 设计批准。
 - 明确不做：淡化/特效/字幕/调色/非线性编辑器项目、真实付费生成。
 - 验收条件：两段合成夹具 A/V 可播放、时长在帧级容差内；源哈希变化不发布成片；全过程 ComfyUI/H3 请求 0。
+- 完成证据（2026-08-21）：
+  - 新增 `assemble project.yaml` 本地命令；只读取带明确 shot_id、`succeeded` 状态和 artifact SHA-256 的 run，不依赖 ComfyUI adapter，也没有 H3 网络路径。
+  - PyAV 按项目镜头顺序执行 `trim_in_seconds + cut_duration_seconds`，流式统一为 24fps、首源项目画幅、H.264 yuv420p 和 48kHz AAC；无音轨镜头补等长双声道静音。
+  - 两段 32×32 合成夹具输出 48 帧、96000 音频采样、2 秒 H.264/AAC MP4；第一段合成音频可解码为非静音，第二段无源音轨仍保持完整 A/V 时长。
+  - 每次拼接创建独立 assembly_id 与 `pending → running → succeeded/failed` 原子 JSON；成功事件含项目、源数量、时长和输出哈希。
+  - manifest 完整记录有序 shot_id/run_id、run 与源路径、源哈希/时长/音轨、裁剪点、输出编码/尺寸/帧数/采样数和输出 SHA-256，可逐源重新定位并复核。
+  - 源在预检前或编码后最终发布前被修改时均返回 `/errors/assembly-source-invalid`，清理 `.part`/最终 MP4 并保留失败 assembly record。
+  - 完整本地测试 `73 passed`，ruff 与 `git diff --check` 全绿；ComfyUI/H3 请求 0。
 
 ## WI-012 — 新功能零费用纵向演练与文档
 

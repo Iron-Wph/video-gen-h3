@@ -160,6 +160,7 @@ class RunStore:
         return {
             "local_path": str(destination),
             "size_bytes": destination.stat().st_size,
+            "sha256": hashlib.sha256(video_bytes).hexdigest(),
         }
 
     def as_dict(self) -> dict[str, Any]:

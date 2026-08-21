@@ -17,6 +17,7 @@ from .adapters import (
     AiohttpComfyAdapter,
     FakeComfyAdapter,
 )
+from .assembly import assemble_project
 from .errors import VideoFlowError, keyframe_approval_required
 from .project import (
     approve_asset,
@@ -108,6 +109,10 @@ def _parser() -> argparse.ArgumentParser:
         help="Query ComfyUI history for a timed-out run without resubmitting",
     )
     status.add_argument("--comfy-url", default="http://127.0.0.1:8188")
+
+    assemble = subcommands.add_parser("assemble", help="Assemble successful shots locally")
+    assemble.add_argument("project", type=Path)
+    assemble.add_argument("--repo-root", type=Path, default=discover_repo_root())
 
     project = subcommands.add_parser("project", help="Validate and materialize multi-shot projects")
     project_actions = project.add_subparsers(dest="project_action", required=True)
@@ -261,6 +266,10 @@ def run(argv: Sequence[str] | None = None) -> int:
         if args.command == "validate":
             script = load_script(args.script)
             _emit({"valid": True, **script_summary(script)}, as_json=args.json)
+            return 0
+        if args.command == "assemble":
+            record = assemble_project(args.project, repo_root=args.repo_root.resolve())
+            _emit(record, as_json=True)
             return 0
         if args.command == "status":
             if args.recover:

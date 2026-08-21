@@ -180,6 +180,34 @@ def template_unsafe(detail: str) -> VideoFlowError:
     )
 
 
+def assembly_source_invalid(
+    detail: str,
+    *,
+    assembly_id: str | None = None,
+) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/assembly-source-invalid",
+        "Assembly source is invalid",
+        detail,
+        40,
+        {"assembly_id": assembly_id} if assembly_id else None,
+    )
+
+
+def assembly_failed(
+    detail: str,
+    *,
+    assembly_id: str | None = None,
+) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/assembly-failed",
+        "Local video assembly failed",
+        detail,
+        41,
+        {"assembly_id": assembly_id} if assembly_id else None,
+    )
+
+
 def comfy_unreachable() -> VideoFlowError:
     return VideoFlowError(
         "/errors/comfy-unreachable",

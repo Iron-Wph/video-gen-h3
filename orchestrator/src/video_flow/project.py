@@ -90,6 +90,7 @@ def project_summary(project: dict[str, Any]) -> dict[str, Any]:
 def project_status(project_path: Path, *, repo_root: Path) -> dict[str, Any]:
     project = load_project(project_path)
     records = _project_run_records(repo_root, project)
+    assembly = _latest_successful_assembly(repo_root, project["project_id"])
     shots = [
         _shot_status(
             project_path,
@@ -99,7 +100,9 @@ def project_status(project_path: Path, *, repo_root: Path) -> dict[str, Any]:
         )
         for shot in project["shots"]
     ]
-    if all(shot["status"] == "succeeded" for shot in shots):
+    if all(shot["status"] == "succeeded" for shot in shots) and assembly:
+        status = "succeeded"
+    elif all(shot["status"] == "succeeded" for shot in shots):
         status = "ready_to_assemble"
     elif any(shot["status"] in {"queued", "running", "timed_out"} for shot in shots):
         status = "in_progress"
@@ -115,6 +118,7 @@ def project_status(project_path: Path, *, repo_root: Path) -> dict[str, Any]:
         "succeeded_shots": sum(shot["status"] == "succeeded" for shot in shots),
         "shot_count": len(shots),
         "shots": shots,
+        "assembly": assembly,
     }
 
 
@@ -501,6 +505,28 @@ def _project_run_records(
             continue
         records.setdefault(shot_id, []).append({**record, "record": str(record_path)})
     return records
+
+
+def _latest_successful_assembly(repo_root: Path, project_id: str) -> dict[str, Any] | None:
+    assembly_root = repo_root.resolve() / "projects" / project_id / "assemblies"
+    successful: list[dict[str, Any]] = []
+    for record_path in assembly_root.glob("*/assembly.json") if assembly_root.exists() else ():
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise project_invalid(f"Cannot read assembly record: {record_path}") from exc
+        if isinstance(record, dict) and record.get("status") == "succeeded":
+            successful.append({**record, "record": str(record_path)})
+    if not successful:
+        return None
+    selected = max(successful, key=lambda item: str(item.get("updated_at", "")))
+    return {
+        "assembly_id": selected.get("assembly_id"),
+        "status": selected.get("status"),
+        "record": selected.get("record"),
+        "artifact": selected.get("artifact"),
+        "manifest_path": selected.get("manifest_path"),
+    }
 
 
 def _shot_status(
