@@ -143,6 +143,43 @@ def media_stage_failed(detail: str) -> VideoFlowError:
     )
 
 
+def keyframe_approval_required(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/keyframe-approval-required",
+        "A current keyframe approval is required",
+        detail,
+        27,
+    )
+
+
+def project_invalid(detail: str, *, error_path: str = "$") -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/project-invalid",
+        "Video production project is invalid",
+        detail,
+        30,
+        {"error_path": error_path},
+    )
+
+
+def shot_not_ready(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/shot-not-ready",
+        "Shot is not ready to render",
+        detail,
+        31,
+    )
+
+
+def template_unsafe(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/template-unsafe",
+        "Project template is unsafe",
+        detail,
+        32,
+    )
+
+
 def comfy_unreachable() -> VideoFlowError:
     return VideoFlowError(
         "/errors/comfy-unreachable",

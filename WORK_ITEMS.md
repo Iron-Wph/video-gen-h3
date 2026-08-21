@@ -43,7 +43,7 @@
 
 ## WI-009 — 多镜头项目契约、关键帧批准与安全模板
 
-- 状态：进行中
+- 状态：已完成
 - 目标：让 Codex 写出的 `project.yaml` 可机械校验、逐镜头物化，并能把已验证项目安全保存/实例化为模板。
 - 关联设计：`REQ-PROJECT-001`、`REQ-PROJECT-003`、`REQ-TEMPLATE-001/002`；`API-PROJECT-001`、`API-TEMPLATE-001`；`ADR-007`、`ADR-011`。
 - 输入：项目元数据、continuity bible、asset registry、shots 与当前素材哈希。
@@ -51,10 +51,17 @@
 - 依赖：WI-008；v0.4 设计批准。
 - 明确不做：Jinja/Python 模板求值、复制 runs/outputs/批准、调用 LLM API。
 - 验收条件：人脸镜头无当前哈希批准时 0 queue；模板实例化只重写三项元数据且不继承权限/运行；所有物化脚本再次通过单镜头 schema。
+- 完成证据（2026-08-21）：
+  - 新增 `contracts/video-project.schema.json`：项目元数据、continuity、asset registry、beat/pivot 镜头字段、cut/generation 时长、景别/机位/动作/首尾状态与 assembly 设置均可机械校验。
+  - 项目语义校验覆盖资产/镜头 ID 唯一、cut 总时长目标 ±1s、trim 边界、最后镜头 end、引用 kind/slot 匹配、T2V 无脸例外及关键帧必须真实绑定。
+  - `project materialize` 只物化一个 shot，把引用资产按哈希复制为自包含目录，并再次通过单镜头 schema；不同内容拒绝覆盖。
+  - `asset approve --confirm` 追加记录 `EVT:asset_approved`，批准绑定 asset_id+SHA-256；素材和项目哈希更新后旧批准失效。
+  - template save/instantiate 只复制 project.yaml 与声明资产，实例化只重写 project_id/title/source_idea；approvals、runs、outputs、`.env` 均不复制。
+  - 完整测试 `64 passed`；ruff lint 全绿。
 
 ## WI-010 — Beat/Pivot 长视频拆镜与逐镜头执行
 
-- 状态：待开始
+- 状态：进行中
 - 目标：Codex 根据创意/目标时长自主设计节拍与镜头，CLI 校验拆镜约束并以 `next/render-shot` 严格逐镜头推进。
 - 关联设计：`REQ-PROJECT-001/002`、`REQ-COST-001/002`；`ADR-008`、`ADR-009`。
 - 输入：目标时长、节拍、镜头功能、景别/角度/运动、动作、首尾状态、引用素材。

@@ -2,7 +2,51 @@ from __future__ import annotations
 
 import json
 
+import yaml
+
 from video_flow.cli import _storage_warning, run
+
+
+def _write_t2v_project(tmp_path):
+    project = {
+        "project_schema_version": 1,
+        "project_id": "cli-project",
+        "title": "CLI project",
+        "source_idea": "A paper boat crosses a puddle.",
+        "target_duration_seconds": 5,
+        "ratio": "16:9",
+        "resolution": "768P",
+        "watermark": False,
+        "continuity": {"identity_locks": [], "rules": [], "state_ledger": []},
+        "assets": [],
+        "shots": [
+            {
+                "shot_id": "SC01_SH01",
+                "beat": "The boat crosses.",
+                "story_function": "Establish and complete the movement.",
+                "cut_duration_seconds": 5,
+                "generation_duration_seconds": 5,
+                "trim_in_seconds": 0,
+                "shot_size": "WS",
+                "camera_angle": "eye level",
+                "camera_behavior": "locked camera",
+                "primary_action": "The paper boat moves left to right.",
+                "start_state": "Boat at frame left.",
+                "end_state": "Boat at frame right.",
+                "transition_to_next": "end",
+                "has_legible_face": False,
+                "script_path": "shots/SC01_SH01/script.yaml",
+                "render": {
+                    "generation_mode": "text_to_video",
+                    "prompt": "One continuous locked wide shot of a paper boat crossing a puddle.",
+                },
+            }
+        ],
+        "assembly": {"output_name": "boat-cut.mp4", "fps": 24, "transition": "hard_cut"},
+    }
+    path = tmp_path / "project.yaml"
+    path.write_text(yaml.safe_dump(project, sort_keys=False), encoding="utf-8")
+    return path
 
 
 def test_validate_command_returns_zero(valid_script_data, write_script, capsys):
@@ -82,3 +126,18 @@ def test_storage_warning_after_run_count_threshold(tmp_path):
 
     assert warning is not None
     assert "runs=3" in warning
+
+
+def test_project_validate_and_materialize_commands(tmp_path, capsys):
+    project_path = _write_t2v_project(tmp_path)
+
+    validate_exit = run(["--json", "project", "validate", str(project_path)])
+    validate_payload = json.loads(capsys.readouterr().out)
+    materialize_exit = run(["--json", "project", "materialize", str(project_path), "SC01_SH01"])
+    materialize_payload = json.loads(capsys.readouterr().out)
+
+    assert validate_exit == 0
+    assert validate_payload["shot_count"] == 1
+    assert materialize_exit == 0
+    assert materialize_payload["shot_id"] == "SC01_SH01"
+    assert (tmp_path / "shots" / "SC01_SH01" / "script.yaml").is_file()
