@@ -40,3 +40,7 @@ def test_installed_h3_nodes_emit_reference_roles_without_network():
         "reference_image",
         "reference_image",
     ]
+    assert evidence["reference_video"]["video_url"]["url"].startswith("mm_file://")
+    assert evidence["reference_video"]["role"] == "reference_video"
+    assert evidence["reference_audio"]["audio_url"]["url"].startswith("mm_file://")
+    assert evidence["reference_audio"]["role"] == "reference_audio"

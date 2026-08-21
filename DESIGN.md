@@ -20,6 +20,7 @@
 | 2026-08-21 | v0.3 | 用户批准“脚本→角色图→分镜图→视频”顺序，并放行首帧图生视频与多参考图片生视频的无费用实现 | Wph / Codex |
 | 2026-08-21 | v0.4-draft | 提议本地参考视频/音频、可复用项目模板、按叙事转折拆镜、逐镜头付费批准与本地硬切拼接 | Codex |
 | 2026-08-21 | v0.4 | 用户批准 v0.4 完整设计；该批准只放行生产实现，不授权任何付费 H3 请求 | Wph / Codex |
+| 2026-08-21 | v0.4.1 | WI-008 实现确认视频/音频 purpose 枚举及真实 H3 role；无费用契约捕获通过 | Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -315,8 +316,8 @@ erDiagram
 | 引用图片哈希 | `sha256` | 同名 | string | 使用图片模式时是 | 64 位小写十六进制；文件内容必须匹配 | bytes | 否 |
 | 引用用途 | `purpose` | 同名 | enum | 多参考图片时是 | `character_identity`/`composition`/`style`；列表顺序定义 `Image 1..N` | — | 否 |
 | 媒体类型 | `kind` | 同名 | enum | schema v3 媒体是 | `image`/`video`/`audio` | — | 否 |
-| 参考视频 | `reference_videos[]` | 不单独存储 | array | 可选 | 0–3；MP4/MOV/WebM；单段 2–15s、合计≤15s；23.976–60fps | 秒/fps 0.001 | 可能，用户视频内容 |
-| 参考音频 | `reference_audios[]` | 不单独存储 | array | 可选 | 0–3；WAV/MP3/M4A；单段 2–15s、合计≤15s | 秒 0.001 | 可能，用户声音/语音 |
+| 参考视频 | `reference_videos[]` | 不单独存储 | array | 可选 | 0–3；MP4/MOV/WebM；purpose=`motion/camera/character_action/style`；单段 2–15s、合计≤15s；23.976–60fps | 秒/fps 0.001 | 可能，用户视频内容 |
+| 参考音频 | `reference_audios[]` | 不单独存储 | array | 可选 | 0–3；WAV/MP3/M4A；purpose=`voice/sound/music/timing`；单段 2–15s、合计≤15s | 秒 0.001 | 可能，用户声音/语音 |
 | 项目契约版本 | `project_schema_version` | 同名 | integer | 项目是 | 当前只允许 `1` | — | 否 |
 | 目标成片时长 | `target_duration_seconds` | 同名 | number | 项目是 | >0；镜头 cut 时长之和须在目标 ±1s | 秒 0.001 | 否 |
 | 镜头 ID | `shot_id` | 目录/字段 | string | 镜头是 | `SCnn_SHnn[a-z]?`；项目内唯一且按数组顺序播放 | — | 否 |

@@ -130,6 +130,57 @@ async def test_reference_images_are_uploaded_and_wired_before_submission(
     assert generation["inputs"]["reference_images.image_1"][0] == "3"
 
 
+async def test_reference_media_is_staged_wired_and_cleaned_after_success(
+    tmp_path,
+    valid_script_data,
+    write_script,
+    make_video,
+    make_audio,
+):
+    script_path = write_script(valid_script_data)
+    video = make_video(script_path.parent / "motion.mp4", duration=2.0, fps=24)
+    audio = make_audio(script_path.parent / "timing.wav", duration=2.0)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "prompt": "Use Video 1 movement and Audio 1 timing.",
+            "inputs": {
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": video.name,
+                        "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                        "purpose": "motion",
+                    }
+                ],
+                "reference_audios": [
+                    {
+                        "kind": "audio",
+                        "path": audio.name,
+                        "sha256": hashlib.sha256(audio.read_bytes()).hexdigest(),
+                        "purpose": "timing",
+                    }
+                ],
+            },
+        }
+    )
+    adapter = FakeComfyAdapter()
+
+    await render_script(
+        write_script(valid_script_data),
+        adapter=adapter,
+        repo_root=tmp_path,
+        confirm_cost=True,
+    )
+
+    assert adapter.last_workflow is not None
+    classes = {node["class_type"] for node in adapter.last_workflow.values()}
+    assert {"LoadVideo", "LoadAudio", "MiniMaxH3ReferenceToVideoNode"} <= classes
+    stage_root = tmp_path / ".runtime" / "ComfyUI" / "input" / "video_flow"
+    assert not list(stage_root.glob("test-project/*"))
+
+
 class UnapprovedOriginAdapter(FakeComfyAdapter):
     async def probe(self) -> ProbeResult:
         return ProbeResult(
@@ -216,8 +267,8 @@ async def test_secret_scan_hit_stops_before_submission_without_recording_value(
     original_builder = service_module.build_workflow
     marker = "synthetic-credential-" + str(uuid.uuid4())
 
-    def unsafe_builder(script, run_id, uploaded_images):
-        workflow = original_builder(script, run_id, uploaded_images)
+    def unsafe_builder(script, run_id, uploaded_images, staged_media=None):
+        workflow = original_builder(script, run_id, uploaded_images, staged_media)
         workflow["1"]["inputs"]["token"] = marker
         return workflow
 

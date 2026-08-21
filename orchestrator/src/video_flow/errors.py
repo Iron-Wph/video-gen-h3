@@ -124,6 +124,25 @@ def reference_upload_failed(detail: str) -> VideoFlowError:
     )
 
 
+def media_invalid(detail: str, *, error_path: str = "$.inputs") -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/media-invalid",
+        "Reference media is invalid",
+        detail,
+        25,
+        {"error_path": error_path},
+    )
+
+
+def media_stage_failed(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/media-stage-failed",
+        "Reference media staging failed",
+        detail,
+        26,
+    )
+
+
 def comfy_unreachable() -> VideoFlowError:
     return VideoFlowError(
         "/errors/comfy-unreachable",

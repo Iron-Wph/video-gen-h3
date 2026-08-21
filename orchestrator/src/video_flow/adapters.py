@@ -20,6 +20,8 @@ ALL_SUPPORTED_NODES = frozenset(
     {
         *REQUIRED_NODES,
         "LoadImage",
+        "LoadVideo",
+        "LoadAudio",
         "MiniMaxH3FirstLastFrameNode",
         "MiniMaxH3ReferenceToVideoNode",
     }
@@ -408,6 +410,8 @@ class AiohttpComfyAdapter:
             },
             "SaveVideo": {"video", "filename_prefix", "format", "codec"},
             "LoadImage": {"image"},
+            "LoadVideo": {"file"},
+            "LoadAudio": {"audio"},
             "MiniMaxH3FirstLastFrameNode": {
                 "key",
                 "prompt",

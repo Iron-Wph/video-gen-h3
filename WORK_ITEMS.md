@@ -24,7 +24,7 @@
 
 ## WI-008 — 本地参考视频与音频
 
-- 状态：进行中
+- 状态：已完成
 - 目标：实现 schema v3 的本地参考视频/音频载入、PyAV 时长/FPS 校验、run 隔离复制、顺序绑定和无费用 payload 测试。
 - 关联设计：`REQ-MEDIA-001`–`REQ-MEDIA-004`；`API-MEDIA-001`；`ADR-010`。
 - 输入：最多 3 段视频、3 段音频的相对路径/SHA-256/用途；固定 ComfyUI `LoadVideo`/`LoadAudio` 契约。
@@ -33,10 +33,17 @@
 - 明确不做：公开 URL/data URI、远程 ComfyUI、真实付费生成。
 - 验收条件：无效时长/FPS/合计在付费门前失败；有效素材真实连接到 autogrow 输入并成为 `mm_file://` content；真实 H3 创建请求 0。
 - 验证命令：完整 pytest/ruff；真实 ComfyUI `API-005`；自定义节点本地请求捕获。
+- 完成证据（2026-08-21）：
+  - 单镜头 schema 新增 v3，支持最多 3 段视频/3 段音频并保持 v1/v2 兼容；音频-only R2V、61fps、路径/哈希/格式/时长/合计边界均在 queue 前拒绝。
+  - PyAV v16.1.0 已由 orchestrator `uv.lock` 固定；合法媒体复制到 run 隔离的 ComfyUI input 子目录，复制后复核 SHA-256，成功/失败终态清理，timed_out 保留。
+  - API-format 工作流使用 `LoadVideo.file`/`LoadAudio.audio`，分别连接 `reference_videos.video_0`/`reference_audios.audio_0`。
+  - 固定 ComfyUI 实例无费用 probe：LoadVideo、LoadAudio、MiniMaxH3ReferenceToVideoNode 均兼容，随后正常关闭；未提交 workflow。
+  - 真实节点请求捕获：视频/音频均转为 `mm_file://`，role 分别为 `reference_video`/`reference_audio`，`/v2/video_generation` 网络请求 0。
+  - 完整测试 `58 passed`；ruff lint 全绿。
 
 ## WI-009 — 多镜头项目契约、关键帧批准与安全模板
 
-- 状态：待开始
+- 状态：进行中
 - 目标：让 Codex 写出的 `project.yaml` 可机械校验、逐镜头物化，并能把已验证项目安全保存/实例化为模板。
 - 关联设计：`REQ-PROJECT-001`、`REQ-PROJECT-003`、`REQ-TEMPLATE-001/002`；`API-PROJECT-001`、`API-TEMPLATE-001`；`ADR-007`、`ADR-011`。
 - 输入：项目元数据、continuity bible、asset registry、shots 与当前素材哈希。

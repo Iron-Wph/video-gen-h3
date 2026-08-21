@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
 from .errors import reference_invalid, script_invalid
+from .media import validate_script_media
 from .models import ImageAsset, VideoScript
 
 
@@ -62,6 +63,7 @@ def load_script(path: Path, *, schema_path: Path | None = None) -> VideoScript:
                 f"Reference image SHA-256 does not match: {asset.path}",
                 error_path=f"$.inputs.image_assets[{index}].sha256",
             )
+    validate_script_media(source, script)
     return script
 
 

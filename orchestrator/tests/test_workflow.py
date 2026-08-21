@@ -84,3 +84,51 @@ def test_reference_workflow_preserves_image_number_order(valid_script_data):
     assert generation["inputs"]["reference_images.image_0"] == ["2", 0]
     assert generation["inputs"]["reference_images.image_1"] == ["3", 0]
     assert workflow["5"]["inputs"]["video"] == ["4", 0]
+
+
+def test_reference_workflow_wires_video_and_audio_autogrow_inputs(valid_script_data):
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "inputs": {
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": "motion.mp4",
+                        "sha256": "1" * 64,
+                        "purpose": "motion",
+                    }
+                ],
+                "reference_audios": [
+                    {
+                        "kind": "audio",
+                        "path": "timing.wav",
+                        "sha256": "2" * 64,
+                        "purpose": "timing",
+                    }
+                ],
+            },
+        }
+    )
+    script = VideoScript.from_mapping(valid_script_data)
+
+    workflow = build_workflow(
+        script,
+        "run-media",
+        staged_media={
+            "motion.mp4": "video_flow/test/run-media/01-motion.mp4",
+            "timing.wav": "video_flow/test/run-media/02-timing.wav",
+        },
+    )
+
+    assert workflow["2"] == {
+        "class_type": "LoadVideo",
+        "inputs": {"file": "video_flow/test/run-media/01-motion.mp4"},
+    }
+    assert workflow["3"] == {
+        "class_type": "LoadAudio",
+        "inputs": {"audio": "video_flow/test/run-media/02-timing.wav"},
+    }
+    assert workflow["4"]["inputs"]["reference_videos.video_0"] == ["2", 0]
+    assert workflow["4"]["inputs"]["reference_audios.audio_0"] == ["3", 0]

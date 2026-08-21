@@ -121,3 +121,101 @@ def test_reference_path_cannot_escape_project(valid_script_data, write_script, t
         load_script(write_script(valid_script_data))
 
     assert raised.value.error_type == "/errors/reference-invalid"
+
+
+def test_v3_reference_video_and_audio_are_locally_probed(
+    valid_script_data,
+    write_script,
+    make_video,
+    make_audio,
+):
+    script_path = write_script(valid_script_data)
+    video = make_video(script_path.parent / "motion.mp4", duration=2.0, fps=24)
+    audio = make_audio(script_path.parent / "voice.wav", duration=2.0)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "prompt": "Use the movement from Video 1 and timing from Audio 1.",
+            "inputs": {
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": video.name,
+                        "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                        "purpose": "motion",
+                    }
+                ],
+                "reference_audios": [
+                    {
+                        "kind": "audio",
+                        "path": audio.name,
+                        "sha256": hashlib.sha256(audio.read_bytes()).hexdigest(),
+                        "purpose": "timing",
+                    }
+                ],
+            },
+        }
+    )
+
+    script = load_script(write_script(valid_script_data))
+
+    assert script.inputs.reference_videos[0].path == "motion.mp4"
+    assert script.inputs.reference_audios[0].path == "voice.wav"
+
+
+def test_v3_audio_alone_is_rejected_by_schema(valid_script_data, write_script, make_audio):
+    script_path = write_script(valid_script_data)
+    audio = make_audio(script_path.parent / "voice.wav", duration=2.0)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "inputs": {
+                "reference_audios": [
+                    {
+                        "kind": "audio",
+                        "path": audio.name,
+                        "sha256": hashlib.sha256(audio.read_bytes()).hexdigest(),
+                        "purpose": "voice",
+                    }
+                ]
+            },
+        }
+    )
+
+    with pytest.raises(VideoFlowError) as raised:
+        load_script(write_script(valid_script_data))
+
+    assert raised.value.error_type == "/errors/script-invalid"
+
+
+def test_v3_video_fps_is_rejected_before_render(
+    valid_script_data,
+    write_script,
+    make_video,
+):
+    script_path = write_script(valid_script_data)
+    video = make_video(script_path.parent / "fast.mp4", duration=2.0, fps=61)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "inputs": {
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": video.name,
+                        "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                        "purpose": "camera",
+                    }
+                ]
+            },
+        }
+    )
+
+    with pytest.raises(VideoFlowError) as raised:
+        load_script(write_script(valid_script_data))
+
+    assert raised.value.error_type == "/errors/media-invalid"
+    assert "FPS" in raised.value.detail

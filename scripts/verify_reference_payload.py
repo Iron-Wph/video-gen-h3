@@ -37,6 +37,12 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         upload_index += 1
         return f"mm_file://verified-image-{upload_index}"
 
+    async def fake_upload_video(_key: object, _video: object) -> str:
+        return "mm_file://verified-video-1"
+
+    async def fake_upload_audio(_key: object, _audio: object) -> str:
+        return "mm_file://verified-audio-1"
+
     async def fake_post_json(_key: object, path: str, payload: dict[str, Any]) -> dict:
         payloads.append({"path": path, "payload": payload})
         return {"task_id": f"verified-task-{len(payloads)}"}
@@ -61,11 +67,24 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         )
 
     nodes._upload_image = fake_upload_image
+    nodes._upload_video = fake_upload_video
+    nodes._upload_audio = fake_upload_audio
     nodes.run_task = capture_run_task
     api_client._post_json = fake_post_json
 
     key = api_client.MinimaxH3Key("https://metaso.cn/api/minimax", "synthetic-not-sent")
     image = torch.zeros((1, 720, 1280, 3), dtype=torch.float32)
+
+    class FakeVideo:
+        @staticmethod
+        def get_frame_rate() -> float:
+            return 24.0
+
+        @staticmethod
+        def get_duration() -> float:
+            return 3.0
+
+    audio = {"waveform": torch.zeros((1, 1, 48_000)), "sample_rate": 16_000}
 
     await nodes.MiniMaxH3FirstLastFrameNode.execute(
         key,
@@ -86,11 +105,23 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         False,
         reference_images={"image_0": image, "image_1": image},
     )
+    await nodes.MiniMaxH3ReferenceToVideoNode.execute(
+        key,
+        "Video 1 controls movement. Audio 1 controls timing.",
+        "768P",
+        "16:9",
+        5,
+        42,
+        False,
+        reference_videos={"video_0": FakeVideo()},
+        reference_audios={"audio_0": audio},
+    )
 
-    if len(payloads) != 2:
-        raise AssertionError(f"Expected two captured payloads, got {len(payloads)}")
+    if len(payloads) != 3:
+        raise AssertionError(f"Expected three captured payloads, got {len(payloads)}")
     first_content = payloads[0]["payload"]["content"]
     reference_content = payloads[1]["payload"]["content"]
+    media_content = payloads[2]["payload"]["content"]
     expected_path = api_client.PATH_CREATE
     if any(item["path"] != expected_path for item in payloads):
         raise AssertionError("A captured task used an unexpected API path.")
@@ -111,12 +142,26 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         "mm_file://verified-image-3",
     ]:
         raise AssertionError(f"Reference order mismatch: {reference_items}")
+    if media_content[1] != {
+        "type": "video_url",
+        "video_url": {"url": "mm_file://verified-video-1"},
+        "role": "reference_video",
+    }:
+        raise AssertionError(f"Reference video payload mismatch: {media_content[1]}")
+    if media_content[2] != {
+        "type": "audio_url",
+        "audio_url": {"url": "mm_file://verified-audio-1"},
+        "role": "reference_audio",
+    }:
+        raise AssertionError(f"Reference audio payload mismatch: {media_content[2]}")
 
     return {
         "network_requests": 0,
         "create_path": expected_path,
         "first_frame": first_content[1],
         "reference_images": reference_items,
+        "reference_video": media_content[1],
+        "reference_audio": media_content[2],
     }
 
 

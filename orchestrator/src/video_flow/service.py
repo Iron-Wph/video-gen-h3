@@ -15,6 +15,7 @@ from .errors import (
     render_timeout,
 )
 from .lock import paid_render_lock
+from .media import cleanup_staged_media, stage_script_media
 from .models import JobStatus, VideoScript
 from .schema import load_script, resolve_image_asset
 from .store import RunStore
@@ -106,6 +107,7 @@ async def render_script(
 
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
+            staged_dir: Path | None = None
             uploaded_images: dict[str, str] = {}
             for asset in script.image_assets():
                 local_path = resolve_image_asset(script_path, asset)
@@ -114,13 +116,29 @@ async def render_script(
                     project_id=script.project_id,
                     run_id=store.run_id,
                 )
-            workflow = build_workflow(script, store.run_id, uploaded_images)
+            staged_media, staged_dir = stage_script_media(
+                repo_root,
+                script_path,
+                script,
+                store.run_id,
+            )
+            try:
+                workflow = build_workflow(
+                    script,
+                    store.run_id,
+                    uploaded_images,
+                    staged_media,
+                )
+            except Exception:
+                cleanup_staged_media(staged_dir)
+                raise
             scanned_file_count, secret_file_path = _scan_submission_payloads(script, workflow)
             if secret_file_path:
                 store.record_event(
                     "EVT:secret_guard_failed",
                     file_path=secret_file_path,
                 )
+                cleanup_staged_media(staged_dir)
                 raise VideoFlowError(
                     "/errors/secret-guard-failed",
                     "Workflow contains a credential",
@@ -132,43 +150,47 @@ async def render_script(
                 scanned_file_count=scanned_file_count,
                 base_url_origin=probe.base_url_origin,
             )
-            async for event in adapter.render(workflow, store.run_id):
-                if event.status is JobStatus.QUEUED:
-                    store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)
-                elif event.status is JobStatus.RUNNING:
-                    store.transition(JobStatus.RUNNING, prompt_id=event.prompt_id)
-                elif event.status is JobStatus.SUCCEEDED:
-                    if not event.video_bytes:
-                        store.transition(
-                            JobStatus.FAILED,
-                            prompt_id=event.prompt_id,
-                            error={"type": "/errors/output-missing"},
-                        )
-                        raise output_missing("ComfyUI reported success without a video output.")
-                    artifact = store.write_video(script.output_name, event.video_bytes)
-                    if event.output_metadata:
-                        artifact["source"] = event.output_metadata.get("source")
-                    store.transition(
-                        JobStatus.SUCCEEDED,
-                        prompt_id=event.prompt_id,
-                        artifact=artifact,
-                    )
-                elif event.status in {JobStatus.FAILED, JobStatus.TIMED_OUT}:
-                    store.transition(
-                        event.status,
-                        prompt_id=event.prompt_id,
-                        error={
-                            "type": (
-                                "/errors/render-timeout"
-                                if event.status is JobStatus.TIMED_OUT
-                                else "/errors/render-failed"
+            try:
+                async for event in adapter.render(workflow, store.run_id):
+                    if event.status is JobStatus.QUEUED:
+                        store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)
+                    elif event.status is JobStatus.RUNNING:
+                        store.transition(JobStatus.RUNNING, prompt_id=event.prompt_id)
+                    elif event.status is JobStatus.SUCCEEDED:
+                        if not event.video_bytes:
+                            store.transition(
+                                JobStatus.FAILED,
+                                prompt_id=event.prompt_id,
+                                error={"type": "/errors/output-missing"},
                             )
-                        },
-                    )
-                    detail = event.error_detail or f"Render ended as {event.status}."
-                    if event.status is JobStatus.TIMED_OUT:
-                        raise render_timeout(detail)
-                    raise render_failed(detail)
+                            raise output_missing("ComfyUI reported success without a video output.")
+                        artifact = store.write_video(script.output_name, event.video_bytes)
+                        if event.output_metadata:
+                            artifact["source"] = event.output_metadata.get("source")
+                        store.transition(
+                            JobStatus.SUCCEEDED,
+                            prompt_id=event.prompt_id,
+                            artifact=artifact,
+                        )
+                    elif event.status in {JobStatus.FAILED, JobStatus.TIMED_OUT}:
+                        store.transition(
+                            event.status,
+                            prompt_id=event.prompt_id,
+                            error={
+                                "type": (
+                                    "/errors/render-timeout"
+                                    if event.status is JobStatus.TIMED_OUT
+                                    else "/errors/render-failed"
+                                )
+                            },
+                        )
+                        detail = event.error_detail or f"Render ended as {event.status}."
+                        if event.status is JobStatus.TIMED_OUT:
+                            raise render_timeout(detail)
+                        raise render_failed(detail)
+            finally:
+                if store.status is not JobStatus.TIMED_OUT:
+                    cleanup_staged_media(staged_dir)
         if store.status is not JobStatus.SUCCEEDED:
             raise render_failed("ComfyUI event stream ended before a terminal result.")
         return store

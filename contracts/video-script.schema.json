@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "project_id", "title", "source_idea", "prompt", "duration_seconds", "ratio", "resolution", "watermark", "output_name"],
   "properties": {
-    "schema_version": {"type": "integer", "enum": [1, 2]},
+    "schema_version": {"type": "integer", "enum": [1, 2, 3]},
     "project_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"},
     "title": {"type": "string", "minLength": 1, "maxLength": 120},
     "source_idea": {"type": "string", "minLength": 1, "maxLength": 2000},
@@ -23,7 +23,9 @@
       "properties": {
         "first_frame": {"$ref": "#/$defs/imageAsset"},
         "last_frame": {"$ref": "#/$defs/imageAsset"},
-        "reference_images": {"type": "array", "minItems": 1, "maxItems": 9, "items": {"$ref": "#/$defs/imageAsset"}}
+        "reference_images": {"type": "array", "minItems": 1, "maxItems": 9, "items": {"$ref": "#/$defs/imageAsset"}},
+        "reference_videos": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/videoAsset"}},
+        "reference_audios": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/audioAsset"}}
       }
     }
   },
@@ -37,6 +39,28 @@
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
         "purpose": {"type": "string", "enum": ["character_identity", "composition", "style"]}
       }
+    },
+    "videoAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path", "sha256", "purpose"],
+      "properties": {
+        "kind": {"const": "video"},
+        "path": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": ".+\\.(?:mp4|mov|webm)$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "purpose": {"type": "string", "enum": ["motion", "camera", "character_action", "style"]}
+      }
+    },
+    "audioAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path", "sha256", "purpose"],
+      "properties": {
+        "kind": {"const": "audio"},
+        "path": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": ".+\\.(?:wav|mp3|m4a)$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "purpose": {"type": "string", "enum": ["voice", "sound", "music", "timing"]}
+      }
     }
   },
   "allOf": [
@@ -46,6 +70,10 @@
     },
     {
       "if": {"properties": {"schema_version": {"const": 2}}},
+      "then": {"required": ["generation_mode"]}
+    },
+    {
+      "if": {"properties": {"schema_version": {"const": 3}}},
       "then": {"required": ["generation_mode"]}
     },
     {
@@ -59,7 +87,7 @@
         "properties": {
           "inputs": {
             "required": ["first_frame"],
-            "not": {"required": ["reference_images"]}
+            "not": {"anyOf": [{"required": ["reference_images"]}, {"required": ["reference_videos"]}, {"required": ["reference_audios"]}]}
           }
         }
       }
@@ -70,13 +98,30 @@
         "required": ["inputs"],
         "properties": {
           "inputs": {
-            "required": ["reference_images"],
             "not": {"anyOf": [{"required": ["first_frame"]}, {"required": ["last_frame"]}]},
+            "anyOf": [{"required": ["reference_images"]}, {"required": ["reference_videos"]}],
             "properties": {
               "reference_images": {
                 "items": {"allOf": [{"$ref": "#/$defs/imageAsset"}, {"required": ["purpose"]}]}
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {"const": 2},
+          "generation_mode": {"const": "reference_to_video"}
+        },
+        "required": ["schema_version", "generation_mode"]
+      },
+      "then": {
+        "properties": {
+          "inputs": {
+            "required": ["reference_images"],
+            "not": {"anyOf": [{"required": ["reference_videos"]}, {"required": ["reference_audios"]}]}
           }
         }
       }

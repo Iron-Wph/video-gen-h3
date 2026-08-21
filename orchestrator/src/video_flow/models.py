@@ -19,10 +19,20 @@ class ImageAsset:
 
 
 @dataclass(frozen=True, slots=True)
+class MediaAsset:
+    kind: str
+    path: str
+    sha256: str
+    purpose: str
+
+
+@dataclass(frozen=True, slots=True)
 class VideoInputs:
     first_frame: ImageAsset | None = None
     last_frame: ImageAsset | None = None
     reference_images: tuple[ImageAsset, ...] = ()
+    reference_videos: tuple[MediaAsset, ...] = ()
+    reference_audios: tuple[MediaAsset, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +67,12 @@ class VideoScript:
             reference_images=tuple(
                 ImageAsset(**item) for item in raw_inputs.get("reference_images", [])
             ),
+            reference_videos=tuple(
+                MediaAsset(**item) for item in raw_inputs.get("reference_videos", [])
+            ),
+            reference_audios=tuple(
+                MediaAsset(**item) for item in raw_inputs.get("reference_audios", [])
+            ),
         )
         return cls(**normalized)
 
@@ -69,6 +85,11 @@ class VideoScript:
             )
         if self.generation_mode is GenerationMode.REFERENCE_TO_VIDEO:
             return self.inputs.reference_images
+        return ()
+
+    def media_assets(self) -> tuple[MediaAsset, ...]:
+        if self.generation_mode is GenerationMode.REFERENCE_TO_VIDEO:
+            return self.inputs.reference_videos + self.inputs.reference_audios
         return ()
 
     def public_spec(self) -> dict[str, Any]:
@@ -88,6 +109,24 @@ class VideoScript:
                     "purpose": asset.purpose,
                 }
                 for asset in self.image_assets()
+            ]
+        if self.inputs.reference_videos:
+            spec["reference_videos"] = [
+                {
+                    "path": asset.path,
+                    "sha256_prefix": asset.sha256[:12],
+                    "purpose": asset.purpose,
+                }
+                for asset in self.inputs.reference_videos
+            ]
+        if self.inputs.reference_audios:
+            spec["reference_audios"] = [
+                {
+                    "path": asset.path,
+                    "sha256_prefix": asset.sha256[:12],
+                    "purpose": asset.purpose,
+                }
+                for asset in self.inputs.reference_audios
             ]
         return spec
 
