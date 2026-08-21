@@ -56,10 +56,11 @@ class AiohttpComfyAdapter:
             health = await self._get_json(session, "/minimax_h3/health")
         if not isinstance(object_info, dict) or not isinstance(health, dict):
             raise RuntimeError("ComfyUI probe returned an invalid payload.")
+        compatible_nodes = self._compatible_nodes(object_info)
         return ProbeResult(
             configured=health.get("configured") is True,
             base_url_origin=str(health.get("base_url_origin") or ""),
-            available_nodes=frozenset(str(name) for name in object_info),
+            available_nodes=compatible_nodes,
         )
 
     async def render(self, workflow: dict[str, Any], run_id: str) -> AsyncIterator[RenderEvent]:
@@ -226,6 +227,32 @@ class AiohttpComfyAdapter:
                     "type": str(value.get("type") or "output"),
                 }
         return None
+
+    @staticmethod
+    def _compatible_nodes(object_info: dict[str, Any]) -> frozenset[str]:
+        available = {str(name) for name in object_info if name not in REQUIRED_NODES}
+        expected_inputs = {
+            "MiniMaxH3KeyNode": {"base_url", "token"},
+            "MiniMaxH3TextToVideoNode": {
+                "key",
+                "prompt",
+                "resolution",
+                "ratio",
+                "duration",
+                "seed",
+                "watermark",
+            },
+            "SaveVideo": {"video", "filename_prefix", "format", "codec"},
+        }
+        for name, expected in expected_inputs.items():
+            node = object_info.get(name)
+            if not isinstance(node, dict):
+                continue
+            inputs = node.get("input")
+            required = inputs.get("required") if isinstance(inputs, dict) else None
+            if isinstance(required, dict) and expected <= required.keys():
+                available.add(name)
+        return frozenset(available)
 
 
 class FakeComfyAdapter:

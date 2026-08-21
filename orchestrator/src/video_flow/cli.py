@@ -5,13 +5,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from .adapters import AiohttpComfyAdapter, FakeComfyAdapter
+from .adapters import REQUIRED_NODES, AiohttpComfyAdapter, FakeComfyAdapter
 from .errors import VideoFlowError
+from .runtime import setup_runtime, start_runtime, stop_runtime
 from .schema import discover_repo_root, load_script
 from .service import render_script, script_summary
 from .store import load_run_record
@@ -55,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
     probe = subcommands.add_parser("probe", help="Probe local ComfyUI without rendering")
     probe.add_argument("--comfy-url", default="http://127.0.0.1:8188")
 
+    comfy = subcommands.add_parser("comfy", help="Manage the pinned local ComfyUI runtime")
+    comfy_actions = comfy.add_subparsers(dest="comfy_action", required=True)
+    for action in ("setup", "start", "stop"):
+        command = comfy_actions.add_parser(action)
+        command.add_argument("--repo-root", type=Path, default=discover_repo_root())
+
     status = subcommands.add_parser("status", help="Read a local run record")
     status.add_argument("record", type=Path)
     return parser
@@ -83,6 +91,23 @@ def run(argv: Sequence[str] | None = None) -> int:
         if args.command == "status":
             _emit(load_run_record(args.record), as_json=True)
             return 0
+        if args.command == "comfy":
+            actions = {
+                "setup": setup_runtime,
+                "start": start_runtime,
+                "stop": stop_runtime,
+            }
+            try:
+                result = actions[args.comfy_action](args.repo_root.resolve())
+            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                raise VideoFlowError(
+                    "/errors/comfy-runtime",
+                    "Local ComfyUI runtime operation failed",
+                    str(exc),
+                    12,
+                ) from exc
+            _emit(result, as_json=True)
+            return 0
         if args.command == "probe":
             adapter = _real_adapter(args.comfy_url)
             try:
@@ -98,7 +123,11 @@ def run(argv: Sequence[str] | None = None) -> int:
                 {
                     "configured": result.configured,
                     "base_url_origin": result.base_url_origin,
-                    "available_nodes": sorted(result.available_nodes),
+                    "required_nodes": {
+                        name: name in result.available_nodes for name in sorted(REQUIRED_NODES)
+                    },
+                    "missing_nodes": sorted(REQUIRED_NODES - result.available_nodes),
+                    "available_node_count": len(result.available_nodes),
                 },
                 as_json=True,
             )

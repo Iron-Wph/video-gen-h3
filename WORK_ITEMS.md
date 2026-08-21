@@ -70,7 +70,7 @@
 
 ## WI-004 — 可重建本地 ComfyUI 运行时
 
-- 状态：待办
+- 状态：已完成
 - 目标：在 `.runtime/` 安装并锁定 ComfyUI v0.30.0，以 loopback 无头启动，加载当前节点并通过无费用契约探测。
 - 关联设计：`REQ-005`；`API-005`、`API-006`；`ADR-002`；`RB-001`。
 - 输入：ComfyUI v0.30.0 Git tag；Python 3.12；当前仓库节点。
@@ -81,6 +81,12 @@
 - 发布目标：本机无费用契约环。
 - 验证命令：`video-flow comfy setup`、`video-flow comfy start`、`video-flow probe`、`lsof -nP -iTCP:8188 -sTCP:LISTEN`。
 - 预期证据：锁定 commit/tag、启动日志节点清单、脱敏 probe JSON、loopback 监听。
+- 完成证据（2026-08-21）：
+  - `comfy setup` 固定 `v0.30.0` / `b1693ecba9f5b65f8c80ab36b195ab963ec92413` / Python 3.12.14，并使用 macOS arm64 uv 依赖锁。
+  - 两次独立启动 PID 为 `36446`、`37837`；第二次 probe 的 3 个所需节点输入契约均兼容，`missing_nodes=[]`。
+  - `/minimax_h3/health` 返回 `configured=false` 与 `https://metaso.cn`，未加载真实 Token，未提交工作流，MiniMax 请求 0。
+  - `lsof` 证明只监听 `127.0.0.1:8188`；运行时约 1.4GB 磁盘、空闲态约 539MiB RSS，无本地视频模型。
+  - 完整测试 → `31 passed`；启动日志无节点导入错误（仅记录可选 Triton 不可用）。
 
 ## WI-005 — Codex 使用文档与样例
 

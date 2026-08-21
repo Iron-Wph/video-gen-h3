@@ -32,7 +32,30 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
     never_completes = False
 
     async def object_info(_request: web.Request) -> web.Response:
-        return web.json_response({name: {} for name in REQUIRED_NODES})
+        required_inputs = {
+            "MiniMaxH3KeyNode": {"base_url": [], "token": []},
+            "MiniMaxH3TextToVideoNode": {
+                name: []
+                for name in (
+                    "key",
+                    "prompt",
+                    "resolution",
+                    "ratio",
+                    "duration",
+                    "seed",
+                    "watermark",
+                )
+            },
+            "SaveVideo": {
+                "video": [],
+                "filename_prefix": [],
+                "format": [],
+                "codec": [],
+            },
+        }
+        return web.json_response(
+            {name: {"input": {"required": inputs}} for name, inputs in required_inputs.items()}
+        )
 
     async def health(_request: web.Request) -> web.Response:
         return web.json_response({"configured": True, "base_url_origin": "https://metaso.cn"})
@@ -188,3 +211,15 @@ async def test_timeout_keeps_prompt_id_and_does_not_resubmit(fake_comfy):
 def test_adapter_rejects_non_plain_loopback_origins(base_url):
     with pytest.raises(ValueError, match="loopback"):
         AiohttpComfyAdapter(base_url)
+
+
+def test_contract_probe_treats_missing_required_input_as_incompatible():
+    object_info = {
+        "MiniMaxH3KeyNode": {
+            "input": {"required": {"base_url": []}},
+        }
+    }
+
+    available = AiohttpComfyAdapter._compatible_nodes(object_info)
+
+    assert "MiniMaxH3KeyNode" not in available
