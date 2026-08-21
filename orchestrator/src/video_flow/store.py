@@ -65,6 +65,8 @@ class RunStore:
                 {
                     "status": JobStatus.PREPARED,
                     "event": _STATUS_EVENTS[JobStatus.PREPARED],
+                    "project_id": script.project_id,
+                    "schema_version": script.schema_version,
                     "at": now,
                 }
             ],
@@ -111,12 +113,34 @@ class RunStore:
         event = {"status": target, "at": now}
         if target in _STATUS_EVENTS:
             event["event"] = _STATUS_EVENTS[target]
+        if target is JobStatus.SUCCEEDED:
+            created = datetime.fromisoformat(str(self._record["created_at"]))
+            event.update(
+                {
+                    "run_id": self.run_id,
+                    "duration_seconds": self._record["spec"]["duration_seconds"],
+                    "resolution": self._record["spec"]["resolution"],
+                    "elapsed_seconds": max(
+                        0.0,
+                        (datetime.fromisoformat(now) - created).total_seconds(),
+                    ),
+                }
+            )
+        elif target in {JobStatus.FAILED, JobStatus.TIMED_OUT}:
+            event.update(
+                {
+                    "run_id": self.run_id,
+                    "stable_error_type": (error or {}).get("type", "/errors/render-failed"),
+                }
+            )
         self._record["events"].append(event)
         self._write()
 
     def record_event(self, event_name: str, **metadata: object) -> None:
         now = _utc_now()
-        self._record["events"].append({"event": event_name, "at": now, **metadata})
+        self._record["events"].append(
+            {"event": event_name, "run_id": self.run_id, "at": now, **metadata}
+        )
         self._record["updated_at"] = now
         self._write()
 

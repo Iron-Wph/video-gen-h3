@@ -31,8 +31,17 @@ class VideoFlowError(Exception):
         return problem
 
 
-def script_invalid(detail: str, *, path: str | None = None) -> VideoFlowError:
-    extra = {"path": path} if path else None
+def script_invalid(
+    detail: str,
+    *,
+    project_id: str = "unknown",
+    error_path: str = "$",
+) -> VideoFlowError:
+    extra: dict[str, Any] = {
+        "event": "EVT:script_validation_failed",
+        "project_id": project_id,
+        "error_path": error_path,
+    }
     return VideoFlowError(
         "/errors/script-invalid",
         "Video script is invalid",

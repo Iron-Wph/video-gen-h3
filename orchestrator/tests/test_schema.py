@@ -30,7 +30,11 @@ def test_invalid_field_reports_path(valid_script_data, write_script, field, valu
         load_script(write_script(valid_script_data))
 
     assert raised.value.error_type == "/errors/script-invalid"
-    assert raised.value.extra == {"path": f"$['{field}']"}
+    assert raised.value.extra == {
+        "event": "EVT:script_validation_failed",
+        "project_id": "test-project",
+        "error_path": f"$['{field}']",
+    }
 
 
 def test_extra_field_is_rejected(valid_script_data, write_script):
@@ -40,4 +44,8 @@ def test_extra_field_is_rejected(valid_script_data, write_script):
         load_script(write_script(valid_script_data))
 
     assert raised.value.exit_code == 2
-    assert raised.value.extra == {"path": "$"}
+    assert raised.value.extra == {
+        "event": "EVT:script_validation_failed",
+        "project_id": "test-project",
+        "error_path": "$",
+    }

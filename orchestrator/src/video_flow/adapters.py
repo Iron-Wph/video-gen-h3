@@ -17,6 +17,14 @@ from .models import JobStatus, ProbeResult, RenderEvent
 REQUIRED_NODES = frozenset({"MiniMaxH3KeyNode", "MiniMaxH3TextToVideoNode", "SaveVideo"})
 
 
+class HistoryUnavailable(RuntimeError):
+    pass
+
+
+class OutputDownloadFailed(RuntimeError):
+    pass
+
+
 class ComfyAdapter(Protocol):
     async def probe(self) -> ProbeResult: ...
 
@@ -125,7 +133,7 @@ class AiohttpComfyAdapter:
                     recovered = await self._recover_from_history(
                         session, prompt_id, deadline=deadline
                     )
-                except (aiohttp.ClientError, TimeoutError, RuntimeError):
+                except HistoryUnavailable:
                     recovered = None
                 if recovered is not None:
                     if recovered.status is JobStatus.SUCCEEDED and not running_emitted:
@@ -145,11 +153,21 @@ class AiohttpComfyAdapter:
     async def recover(self, prompt_id: str) -> RenderEvent | None:
         timeout = aiohttp.ClientTimeout(total=None, connect=5, sock_connect=5, sock_read=120)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            return await self._recover_from_history(
-                session,
-                prompt_id,
-                deadline=time.monotonic() + 365,
-            )
+            deadline = time.monotonic() + self.render_timeout
+            delay = 2.0
+            for attempt in range(3):
+                try:
+                    return await self._recover_from_history(
+                        session,
+                        prompt_id,
+                        deadline=deadline,
+                    )
+                except HistoryUnavailable:
+                    if attempt == 2:
+                        raise
+                    await asyncio.sleep(min(delay, self._remaining(deadline)))
+                    delay = min(10, delay * 2.5)
+        return None
 
     async def _queue_prompt(
         self,
@@ -186,11 +204,14 @@ class AiohttpComfyAdapter:
         *,
         deadline: float,
     ) -> RenderEvent | None:
-        payload = await self._get_json(
-            session,
-            f"/history/{prompt_id}",
-            timeout_seconds=min(5, self._remaining(deadline)),
-        )
+        try:
+            payload = await self._get_json(
+                session,
+                f"/history/{prompt_id}",
+                timeout_seconds=min(5, self._remaining(deadline)),
+            )
+        except (aiohttp.ClientError, TimeoutError, RuntimeError) as exc:
+            raise HistoryUnavailable("ComfyUI history is temporarily unavailable.") from exc
         if not isinstance(payload, dict):
             raise RuntimeError("ComfyUI history response is invalid.")
         entry = payload.get(prompt_id)
@@ -246,7 +267,9 @@ class AiohttpComfyAdapter:
                 return value
             except (aiohttp.ClientError, TimeoutError, RuntimeError) as exc:
                 last_error = exc
-        raise RuntimeError("ComfyUI output download failed after 3 attempts.") from last_error
+        raise OutputDownloadFailed(
+            "ComfyUI output download failed after 3 attempts."
+        ) from last_error
 
     async def _get_json(
         self,

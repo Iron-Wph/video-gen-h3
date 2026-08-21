@@ -14,6 +14,18 @@ def test_validate_command_returns_zero(valid_script_data, write_script, capsys):
     assert payload["project_id"] == "test-project"
 
 
+def test_validate_failure_emits_local_event_attributes(valid_script_data, write_script, capsys):
+    valid_script_data["duration_seconds"] = 16
+
+    exit_code = run(["--json", "validate", str(write_script(valid_script_data))])
+
+    problem = json.loads(capsys.readouterr().err)
+    assert exit_code == 2
+    assert problem["event"] == "EVT:script_validation_failed"
+    assert problem["project_id"] == "test-project"
+    assert problem["error_path"] == "$['duration_seconds']"
+
+
 def test_fake_render_requires_cost_confirmation(tmp_path, valid_script_data, write_script, capsys):
     exit_code = run(
         [

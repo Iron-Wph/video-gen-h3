@@ -67,6 +67,15 @@ async def test_fake_render_writes_video_and_sanitized_record(
         "EVT:secret_guard_passed",
         "EVT:render_succeeded",
     }
+    events = {event.get("event"): event for event in record["events"] if event.get("event")}
+    assert events["EVT:script_validated"]["project_id"] == "test-project"
+    assert events["EVT:script_validated"]["schema_version"] == 1
+    assert events["EVT:secret_guard_passed"]["run_id"] == store.run_id
+    assert events["EVT:secret_guard_passed"]["scanned_file_count"] == 2
+    assert events["EVT:render_succeeded"]["run_id"] == store.run_id
+    assert events["EVT:render_succeeded"]["duration_seconds"] == 5
+    assert events["EVT:render_succeeded"]["resolution"] == "768P"
+    assert events["EVT:render_succeeded"]["elapsed_seconds"] >= 0
 
 
 class UnapprovedOriginAdapter(FakeComfyAdapter):
@@ -144,6 +153,12 @@ async def test_render_failures_keep_specific_problem_and_run_id(
         ).read_text()
     )
     assert record["status"] == stored_status
+    failed_event = next(
+        event for event in reversed(record["events"]) if event.get("event") == "EVT:render_failed"
+    )
+    assert failed_event["run_id"] == raised.value.run_id
+    assert failed_event["stable_error_type"] == error_type
+    assert failed_event["status"] == stored_status
 
 
 async def test_status_recovery_advances_timed_out_run_without_resubmit(

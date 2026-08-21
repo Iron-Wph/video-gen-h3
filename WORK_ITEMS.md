@@ -63,7 +63,7 @@
 - 验证命令：`uv run --project orchestrator pytest -m integration`。
 - 预期证据：状态迁移快照；断线恢复时 submit 计数仍为 1。
 - 完成证据（2026-08-21）：
-  - `pytest -m integration` 最终 → `11 passed`；当阶段完整套件 → `29 passed`，全部使用本机临时 HTTP/WebSocket 服务。
+  - `pytest -m integration` 最终 → `13 passed`；最终完整套件 → `43 passed`，全部使用本机临时 HTTP/WebSocket 服务。
   - WebSocket 主动断开后状态经 history 恢复为 `queued → running → succeeded`，`POST /prompt` 计数严格为 1。
   - 下载计数严格为 1，兼容 ComfyUI `SaveVideo` 的 `images` history 键；最终 MP4 非空且目录无 `.part` 残留，超时事件保留原 `prompt_id`。
   - 非 loopback、HTTPS、带凭证或路径的 ComfyUI 地址在发网前拒绝；本阶段 MiniMax 请求 0。
@@ -86,7 +86,7 @@
   - 两次独立启动 PID 为 `36446`、`37837`；第二次 probe 的 3 个所需节点输入契约均兼容，`missing_nodes=[]`。
   - `/minimax_h3/health` 返回 `configured=false` 与 `https://metaso.cn`，未加载真实 Token，未提交工作流，MiniMax 请求 0。
   - `lsof` 证明只监听 `127.0.0.1:8188`；运行时约 1.4GB 磁盘、空闲态约 539MiB RSS，无本地视频模型。
-  - 审查修复后的完整测试 → `40 passed`；启动日志无节点导入错误（仅记录可选 Triton 不可用）。
+  - 审查修复后的完整测试 → `43 passed`；启动日志无节点导入错误（仅记录可选 Triton 不可用）。
 
 ## WI-005 — Codex 使用文档与样例
 
@@ -105,14 +105,14 @@
   - README 已增加 Codex 本地链路与快速开始；`docs/CODEX_WORKFLOW.md` 覆盖安装、密钥、逐次付费门、无费用演练和故障恢复。
   - `.env.example` 只含空 Token；文档明确 Codex 桌面任务不需要额外 OpenAI API，且禁止把 Token 发到聊天或工作流。
   - 样例校验退出 0；fake run `32d0c05c-bbaf-47a2-99e7-d10fb7e01da9` 成功生成 31-byte 标记 MP4，网络请求 0。
-  - 文档所列格式、lint 与完整测试命令均通过（审查后 `40 passed`）；未声称已完成付费验证。
+  - 文档所列格式、lint 与完整测试命令均通过（审查后 `43 passed`）；未声称已完成付费验证。
 
 ## 固定基线审查闭环
 
 - 基线：`upstream/main`（`0d1c72b1d80a54237b40adb111ae74d7fe38f4b4`）；规格源：`DESIGN.md`、`WORK_ITEMS.md`。
 - 已修复：ComfyUI 元数据版本矛盾、真实 `SaveVideo` history 键、全局付费互斥锁、H3 origin 白名单、`.env` 0600 守卫、超时 status 恢复、稳定错误码与 run_id、HTTP 硬截止/只读重试、`EVT:*` 运行事件和本地数据增长警告。
 - 仍为判断性重构建议：集中节点契约常量、拆分 CLI handler、为输出引用增加值对象、把脚本规范化序列化移入 `VideoScript`；这些不阻塞 MVP 安全门。
-- 复验：`ruff` 全绿；完整测试 `40 passed`，其中本地 HTTP/WebSocket 集成测试 `11 passed`；真实 ComfyUI probe 无费用通过。
+- 复验：`ruff` 全绿；完整测试 `43 passed`，其中本地 HTTP/WebSocket 集成测试 `13 passed`；真实 ComfyUI probe 无费用通过。
 
 ## WI-006 — 一次付费 live smoke
 

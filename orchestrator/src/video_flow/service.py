@@ -49,7 +49,11 @@ async def render_script(
             store.transition(JobStatus.FAILED, error={"type": "/errors/node-incompatible"})
             raise node_incompatible(detail)
         if not probe.configured:
-            store.record_event("EVT:secret_guard_failed", reason="credential_missing")
+            store.record_event(
+                "EVT:secret_guard_failed",
+                reason="credential_missing",
+                file_path=".env",
+            )
             store.transition(JobStatus.FAILED, error={"type": "/errors/secret-missing"})
             raise VideoFlowError(
                 "/errors/secret-missing",
@@ -58,7 +62,11 @@ async def render_script(
                 4,
             )
         if probe.base_url_origin not in APPROVED_H3_ORIGINS:
-            store.record_event("EVT:secret_guard_failed", reason="endpoint_not_approved")
+            store.record_event(
+                "EVT:secret_guard_failed",
+                reason="endpoint_not_approved",
+                file_path=".env",
+            )
             store.transition(
                 JobStatus.FAILED,
                 error={"type": "/errors/endpoint-not-approved"},
@@ -69,16 +77,28 @@ async def render_script(
                 "The configured service origin is not approved for paid submission.",
                 5,
             )
-        store.record_event(
-            "EVT:secret_guard_passed",
-            base_url_origin=probe.base_url_origin,
-        )
         if not confirm_cost:
             raise cost_confirmation_required()
 
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
             workflow = build_t2v_workflow(script, store.run_id)
+            if workflow["1"]["inputs"].get("token"):
+                store.record_event(
+                    "EVT:secret_guard_failed",
+                    file_path="workflow.node.1.inputs.token",
+                )
+                raise VideoFlowError(
+                    "/errors/secret-guard-failed",
+                    "Workflow contains a credential",
+                    "No workflow was submitted.",
+                    6,
+                )
+            store.record_event(
+                "EVT:secret_guard_passed",
+                scanned_file_count=2,
+                base_url_origin=probe.base_url_origin,
+            )
             async for event in adapter.render(workflow, store.run_id):
                 if event.status is JobStatus.QUEUED:
                     store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)

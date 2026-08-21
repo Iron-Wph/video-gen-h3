@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
 from aiohttp import web
 
-from video_flow.adapters import REQUIRED_NODES, AiohttpComfyAdapter
+from video_flow.adapters import (
+    REQUIRED_NODES,
+    AiohttpComfyAdapter,
+    HistoryUnavailable,
+    OutputDownloadFailed,
+)
 from video_flow.errors import VideoFlowError
-from video_flow.models import JobStatus
+from video_flow.models import JobStatus, RenderEvent
 from video_flow.service import render_script
 
 pytestmark = pytest.mark.integration
@@ -32,6 +38,7 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
     prompt_id = "local-prompt-1"
     never_completes = False
     transient_history = False
+    download_fails = False
 
     async def object_info(_request: web.Request) -> web.Response:
         required_inputs = {
@@ -70,7 +77,7 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
         return ws
 
     async def prompt(request: web.Request) -> web.Response:
-        nonlocal never_completes, transient_history
+        nonlocal download_fails, never_completes, transient_history
         counters["prompt"] += 1
         payload = await request.json()
         assert payload["client_id"]
@@ -80,6 +87,9 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
         )
         transient_history = any(
             node.get("class_type") == "TransientHistory" for node in payload["prompt"].values()
+        )
+        download_fails = any(
+            node.get("class_type") == "DownloadFails" for node in payload["prompt"].values()
         )
         return web.json_response({"prompt_id": prompt_id, "number": 1, "node_errors": {}})
 
@@ -114,6 +124,8 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
     async def view(request: web.Request) -> web.Response:
         counters["view"] += 1
         assert request.query["filename"] == "result.mp4"
+        if download_fails:
+            return web.json_response({"error": "temporary"}, status=503)
         return web.Response(body=b"\x00\x00\x00\x18ftypmp42integration-video")
 
     app = web.Application()
@@ -222,6 +234,45 @@ async def test_transient_history_failure_retries_get_without_resubmit(fake_comfy
 
     assert events[-1].status is JobStatus.SUCCEEDED
     assert counters == {"prompt": 1, "history": 2, "view": 1}
+
+
+async def test_download_failure_stops_after_two_retries(fake_comfy):
+    base_url, counters = fake_comfy
+    adapter = AiohttpComfyAdapter(base_url, render_timeout=1, poll_interval=0.01)
+
+    with pytest.raises(OutputDownloadFailed):
+        async for _event in adapter.render(
+            {"1": {"class_type": "DownloadFails", "inputs": {}}},
+            "local-download-failure",
+        ):
+            pass
+
+    assert counters == {"prompt": 1, "history": 1, "view": 3}
+
+
+async def test_status_recovery_retries_transient_history(monkeypatch):
+    adapter = AiohttpComfyAdapter("http://127.0.0.1:8188")
+    calls = 0
+
+    async def recover_once(_session, prompt_id, *, deadline):
+        nonlocal calls
+        del deadline
+        calls += 1
+        if calls < 3:
+            raise HistoryUnavailable("temporary")
+        return RenderEvent(JobStatus.SUCCEEDED, prompt_id=prompt_id, video_bytes=b"video")
+
+    async def no_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(adapter, "_recover_from_history", recover_once)
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+
+    event = await adapter.recover("recover-prompt")
+
+    assert event is not None
+    assert event.status is JobStatus.SUCCEEDED
+    assert calls == 3
 
 
 @pytest.mark.parametrize(

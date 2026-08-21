@@ -29,7 +29,10 @@ def load_script(path: Path, *, schema_path: Path | None = None) -> VideoScript:
         raise script_invalid(f"Cannot read YAML: {exc}") from exc
 
     if not isinstance(raw, dict):
-        raise script_invalid("The YAML document must be an object.", path="$")
+        raise script_invalid("The YAML document must be an object.")
+
+    project_id = raw.get("project_id")
+    event_project_id = project_id if isinstance(project_id, str) and project_id else "unknown"
 
     contract = schema_path or default_schema_path()
     try:
@@ -43,6 +46,10 @@ def load_script(path: Path, *, schema_path: Path | None = None) -> VideoScript:
     if errors:
         first = errors[0]
         field_path = "$" + "".join(f"[{part!r}]" for part in first.absolute_path)
-        raise script_invalid(first.message, path=field_path)
+        raise script_invalid(
+            first.message,
+            project_id=event_project_id,
+            error_path=field_path,
+        )
 
     return VideoScript.from_mapping(raw)
