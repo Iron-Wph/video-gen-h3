@@ -34,7 +34,7 @@ async def _serve(app: web.Application) -> AsyncIterator[str]:
 
 @pytest.fixture
 async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
-    counters = {"prompt": 0, "history": 0, "view": 0}
+    counters = {"prompt": 0, "history": 0, "view": 0, "upload": 0}
     prompt_id = "local-prompt-1"
     never_completes = False
     transient_history = False
@@ -128,6 +128,28 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
             return web.json_response({"error": "temporary"}, status=503)
         return web.Response(body=b"\x00\x00\x00\x18ftypmp42integration-video")
 
+    async def upload_image(request: web.Request) -> web.Response:
+        counters["upload"] += 1
+        reader = await request.multipart()
+        received: dict[str, str | bytes] = {}
+        while part := await reader.next():
+            if part.name == "image":
+                received["filename"] = part.filename or ""
+                received["image"] = await part.read()
+            else:
+                received[part.name or ""] = await part.text()
+        assert received["image"] == b"reference-image-bytes"
+        assert received["type"] == "input"
+        assert received["overwrite"] == "false"
+        assert received["subfolder"] == "video_flow/test-project/run-upload"
+        return web.json_response(
+            {
+                "name": received["filename"],
+                "subfolder": received["subfolder"],
+                "type": "input",
+            }
+        )
+
     app = web.Application()
     app.router.add_get("/object_info", object_info)
     app.router.add_get("/minimax_h3/health", health)
@@ -135,6 +157,7 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
     app.router.add_post("/prompt", prompt)
     app.router.add_get("/history/{prompt_id}", history)
     app.router.add_get("/view", view)
+    app.router.add_post("/upload/image", upload_image)
 
     async for base_url in _serve(app):
         yield base_url, counters
@@ -169,7 +192,7 @@ async def test_websocket_disconnect_recovers_from_history_without_resubmit(fake_
     ]
     assert events[-1].prompt_id == "local-prompt-1"
     assert events[-1].video_bytes
-    assert counters == {"prompt": 1, "history": 1, "view": 1}
+    assert counters == {"prompt": 1, "history": 1, "view": 1, "upload": 0}
 
 
 async def test_real_adapter_path_writes_one_atomic_artifact(
@@ -195,7 +218,7 @@ async def test_real_adapter_path_writes_one_atomic_artifact(
     ]
     assert artifact.read_bytes().startswith(b"\x00\x00\x00\x18ftyp")
     assert not artifact.with_suffix(".mp4.part").exists()
-    assert counters == {"prompt": 1, "history": 1, "view": 1}
+    assert counters == {"prompt": 1, "history": 1, "view": 1, "upload": 0}
 
 
 async def test_timeout_keeps_prompt_id_and_does_not_resubmit(fake_comfy):
@@ -233,7 +256,7 @@ async def test_transient_history_failure_retries_get_without_resubmit(fake_comfy
     ]
 
     assert events[-1].status is JobStatus.SUCCEEDED
-    assert counters == {"prompt": 1, "history": 2, "view": 1}
+    assert counters == {"prompt": 1, "history": 2, "view": 1, "upload": 0}
 
 
 async def test_download_failure_stops_after_two_retries(fake_comfy):
@@ -247,7 +270,22 @@ async def test_download_failure_stops_after_two_retries(fake_comfy):
         ):
             pass
 
-    assert counters == {"prompt": 1, "history": 1, "view": 3}
+    assert counters == {"prompt": 1, "history": 1, "view": 3, "upload": 0}
+
+
+async def test_upload_image_sends_exact_bytes_and_returns_safe_load_name(fake_comfy, tmp_path):
+    base_url, counters = fake_comfy
+    image_path = tmp_path / "reference.png"
+    image_path.write_bytes(b"reference-image-bytes")
+
+    uploaded_name = await AiohttpComfyAdapter(base_url).upload_image(
+        image_path,
+        project_id="test-project",
+        run_id="run-upload",
+    )
+
+    assert uploaded_name == "video_flow/test-project/run-upload/reference.png"
+    assert counters == {"prompt": 0, "history": 0, "view": 0, "upload": 1}
 
 
 async def test_status_recovery_retries_transient_history(monkeypatch):

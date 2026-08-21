@@ -105,6 +105,25 @@ def output_missing(detail: str) -> VideoFlowError:
     )
 
 
+def reference_invalid(detail: str, *, error_path: str = "$.inputs") -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/reference-invalid",
+        "Reference image is invalid",
+        detail,
+        23,
+        {"error_path": error_path},
+    )
+
+
+def reference_upload_failed(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/reference-upload-failed",
+        "Reference image upload failed",
+        detail,
+        24,
+    )
+
+
 def comfy_unreachable() -> VideoFlowError:
     return VideoFlowError(
         "/errors/comfy-unreachable",

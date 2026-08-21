@@ -6,7 +6,7 @@
 2. 本机 ComfyUI 只负责工作流排队、状态监控和调用自定义节点，不加载视频模型。
 3. MiniMax H3 的实际生成发生在配置的远程服务中，只有最后的 `render --confirm-cost` 会产生生成请求和潜在费用。
 
-当前 MVP 只支持一次生成一个 5–15 秒的文生视频镜头；首尾帧、多素材引用和多镜头编排不在本阶段。
+当前纵向切片支持一次生成一个 5–15 秒单镜头：schema v1 文生视频，或 schema v2 的首帧/可选尾帧生视频与最多 9 张本地图片的多参考生视频。参考视频、参考音频和多镜头拼接仍不在当前阶段。
 
 ## 1. 首次安装
 
@@ -21,8 +21,8 @@ uv run --project orchestrator video-flow --json probe
 
 预期 probe 中：
 
-- `MiniMaxH3KeyNode`、`MiniMaxH3TextToVideoNode`、`SaveVideo` 都为 `true`；
-- `missing_nodes` 为空；
+- `MiniMaxH3KeyNode`、`MiniMaxH3TextToVideoNode`、`MiniMaxH3FirstLastFrameNode`、`MiniMaxH3ReferenceToVideoNode`、`LoadImage`、`SaveVideo` 都为 `true`；
+- `missing_nodes` 与 `missing_supported_nodes` 均为空；
 - 尚未配置 Token 时，`configured` 为 `false`，这是正常的。
 
 固定运行时是 ComfyUI `v0.30.0`、提交
@@ -74,6 +74,17 @@ Codex 生成脚本后，手动确认：
 
 ```bash
 uv run --project orchestrator video-flow --json validate examples/single-shot/script.yaml
+```
+
+引用图片脚本使用 `schema_version: 2`。每张图片必须写项目目录内的相对路径与完整 SHA-256；角色图标为 `character_identity`，构图/首帧图标为 `composition`。首帧模式把图片真正接到 `MiniMaxH3FirstLastFrameNode.first_frame`；多参考模式按 YAML 数组顺序接到 `MiniMaxH3ReferenceToVideoNode`，提示词用 `Image 1`、`Image 2` 对应引用。不要把九宫格审阅图当作首帧。
+
+橘猫项目的无费用校验示例：
+
+```bash
+uv run --project orchestrator video-flow --json validate \
+  projects/orange-cat-dance/script-i2v.yaml
+uv run --project orchestrator video-flow --json validate \
+  projects/orange-cat-dance/script-r2v.yaml
 ```
 
 ## 4. 付费门：每次只批准一个任务

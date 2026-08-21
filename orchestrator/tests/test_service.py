@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 
@@ -77,6 +78,56 @@ async def test_fake_render_writes_video_and_sanitized_record(
     assert events["EVT:render_succeeded"]["duration_seconds"] == 5
     assert events["EVT:render_succeeded"]["resolution"] == "768P"
     assert events["EVT:render_succeeded"]["elapsed_seconds"] >= 0
+
+
+async def test_reference_images_are_uploaded_and_wired_before_submission(
+    tmp_path, valid_script_data, write_script
+):
+    script_path = write_script(valid_script_data)
+    character_bytes = b"character-reference"
+    composition_bytes = b"composition-reference"
+    (script_path.parent / "character.png").write_bytes(character_bytes)
+    (script_path.parent / "composition.png").write_bytes(composition_bytes)
+    valid_script_data.update(
+        {
+            "schema_version": 2,
+            "generation_mode": "reference_to_video",
+            "prompt": "Image 1 locks identity. Image 2 locks composition.",
+            "inputs": {
+                "reference_images": [
+                    {
+                        "path": "character.png",
+                        "sha256": hashlib.sha256(character_bytes).hexdigest(),
+                        "purpose": "character_identity",
+                    },
+                    {
+                        "path": "composition.png",
+                        "sha256": hashlib.sha256(composition_bytes).hexdigest(),
+                        "purpose": "composition",
+                    },
+                ]
+            },
+        }
+    )
+    adapter = FakeComfyAdapter()
+
+    await render_script(
+        write_script(valid_script_data),
+        adapter=adapter,
+        repo_root=tmp_path,
+        confirm_cost=True,
+    )
+
+    assert adapter.upload_count == 2
+    assert adapter.uploaded_images == [character_bytes, composition_bytes]
+    assert adapter.last_workflow is not None
+    generation = next(
+        node
+        for node in adapter.last_workflow.values()
+        if node["class_type"] == "MiniMaxH3ReferenceToVideoNode"
+    )
+    assert generation["inputs"]["reference_images.image_0"][0] == "2"
+    assert generation["inputs"]["reference_images.image_1"][0] == "3"
 
 
 class UnapprovedOriginAdapter(FakeComfyAdapter):
@@ -162,15 +213,15 @@ async def test_secret_scan_hit_stops_before_submission_without_recording_value(
     tmp_path, valid_script_data, write_script, monkeypatch
 ):
     adapter = FakeComfyAdapter()
-    original_builder = service_module.build_t2v_workflow
+    original_builder = service_module.build_workflow
     marker = "synthetic-credential-" + str(uuid.uuid4())
 
-    def unsafe_builder(script, run_id):
-        workflow = original_builder(script, run_id)
+    def unsafe_builder(script, run_id, uploaded_images):
+        workflow = original_builder(script, run_id, uploaded_images)
         workflow["1"]["inputs"]["token"] = marker
         return workflow
 
-    monkeypatch.setattr(service_module, "build_t2v_workflow", unsafe_builder)
+    monkeypatch.setattr(service_module, "build_workflow", unsafe_builder)
 
     with pytest.raises(VideoFlowError) as raised:
         await render_script(

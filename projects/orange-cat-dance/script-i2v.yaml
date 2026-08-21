@@ -1,0 +1,25 @@
+schema_version: 2
+project_id: orange-cat-dance
+title: 橘猫跳舞·首帧生视频
+source_idea: 使用已批准角色派生的客厅首帧，生成一段固定机位的五秒橘猫舞蹈。
+generation_mode: first_last_frame
+inputs:
+  first_frame:
+    path: keyframes/ORANGE_CAT_SC01_SH01_v01_kf-first.png
+    sha256: 2b23b773fce2d619cd86f5f0cc485d8e41837b12a5e497f2042bd8df611e533f
+    purpose: composition
+prompt: >-
+  以输入图片作为视频精确首帧。保持同一只微胖成年橘色鲭鱼纹虎斑猫、圆润琥珀色眼睛、
+  白色下巴、小片白色胸毛、额头对称 M 形纹、完整尾巴和无项圈；保持同一客厅、浅棕色沙发、
+  一枚墨绿色靠垫、橡木地板和画面左侧暖色窗光。00:00-00:00.5，猫用后腿稳定直立，双爪弯在胸前，
+  轻微下压等待节拍。00:00.5-00:01.5，身体重心移向画面左侧，双爪摆向右侧。00:01.5-00:02.5，
+  重心平稳移向画面右侧，双爪摆向左侧，头部轻点。00:02.5-00:03.5，原地向画面左侧缓慢转约 45 度，
+  尾巴反向摆动，再回到正面。00:03.5-00:04.0，回到中央并停止左右摆动。00:04.0-00:05.0，
+  双爪举到耳朵两侧，保持对称胜利姿势直到结束。固定中远景全身构图，猫胸口高度，50mm 等效镜头，
+  相机完全锁定，不推拉、不摇移、不切镜。后脚不滑动；不要额外肢体、融合爪、脸或花纹漂移、
+  360 度旋转、张嘴说话、额外动物、文字、字幕、标志或水印。
+duration_seconds: 5
+ratio: "16:9"
+resolution: 768P
+watermark: false
+output_name: orange-cat-dance-i2v.mp4

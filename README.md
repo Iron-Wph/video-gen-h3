@@ -17,7 +17,7 @@
      → ComfyUI 单次排队 → MiniMax H3 → 本地 MP4 + 脱敏运行记录
 ```
 
-MVP 支持一个 5–15 秒文生视频镜头，并具备环境密钥、付费门、断线 history 恢复和禁止自动重提。完整安装、可复制的中文 Codex 提示词及故障恢复见 [Codex 工作流指南](docs/CODEX_WORKFLOW.md)。
+当前单镜头纵向切片支持 5–15 秒文生视频、首帧/可选尾帧生视频，以及最多 9 张本地图片的多参考生视频；并具备参考资产 SHA-256 校验、环境密钥、付费门、断线 history 恢复和禁止自动重提。完整安装、可复制的中文 Codex 提示词及故障恢复见 [Codex 工作流指南](docs/CODEX_WORKFLOW.md)。
 
 快速无费用验证：
 
@@ -31,6 +31,8 @@ uv run --project orchestrator video-flow render \
 ```
 
 > Codex 模式下不要在节点 UI 或 YAML 中保存 Token。请复制 `.env.example` 为 `.env`，只在本机填写；每次真正生成前仍需审阅脚本并明确批准一次费用。
+
+本地参考图使用 schema v2：编排器先验证项目内相对路径和 SHA-256，再通过 ComfyUI `/upload/image` 上传原始字节并连接 `LoadImage`。首帧模式最终形成 H3 `role=first_frame`；多参考模式按 YAML 顺序形成 `Image 1..N` 和 `role=reference_image`。分镜九宫格仅供审阅，不能直接当视频首帧。
 
 ## 测试环境
 

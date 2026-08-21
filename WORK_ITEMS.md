@@ -1,6 +1,33 @@
 # MiniMax H3 单镜头工作项
 
-> 设计基线：`DESIGN.md` v0.2（已批准）。远程 Issue 系统未配置，因此本文档是当前任务与证据的事实源。
+> 设计基线：`DESIGN.md` v0.3（已批准）。远程 Issue 系统未配置，因此本文档是当前任务与证据的事实源。
+
+## WI-007 — 已批准图片的 I2V / R2V 无费用纵向切片
+
+- 状态：已完成
+- 目标：让 schema v2 真实绑定本地已批准图片，支持首帧/可选尾帧与多参考图片两种单镜头工作流，并证明图片进入节点和 H3 payload，而不是只出现在提示词里。
+- 关联设计：`REQ-REF-001`–`REQ-REF-004`；`API-REF-001`；`ADR-006`。
+- 输入：角色图、单张分镜/首帧图、相对路径、SHA-256 和用途。
+- 输出：schema v2；模式分派工作流构建器；图片资产校验；ComfyUI 图片上传；I2V/R2V 请求捕获测试；橘猫项目 v2 脚本。
+- 依赖：WI-001–WI-005；已批准 `CHAR-orange-cat-v01`。
+- 明确不做：本地参考视频/音频上传、多镜头拼接、任何真实付费生成。
+- 验收条件：见 `DESIGN.md` v0.3 的三条引用资产 Gherkin；真实 ComfyUI 无费用 probe 必须包含对应节点；完整测试与 lint 通过。
+- 发布目标：本机 mock + 无费用真实 ComfyUI 契约环。
+- 验证命令：`pytest` 全套；`ruff check`；`video-flow validate`；真实 ComfyUI `probe`；自定义节点 H3 payload 捕获测试。
+- 预期证据：`API-REF-001` 图片字节计数；`/prompt` 节点与连线快照；`mm_file://` 和 `role=first_frame/reference_image` 的脱敏 payload 断言；MiniMax 付费请求 0。
+- 完成证据（2026-08-21）：
+  - `script-i2v.yaml` 与 `script-r2v.yaml` 的真实图片相对路径和 SHA-256 校验通过；路径逃逸与哈希不符分别在网络前以 `/errors/reference-invalid` 拒绝。
+  - 本地 HTTP 集成测试逐字节接收 `/upload/image`，R2V fake 提交证明两张图按 `Image 1`、`Image 2` 顺序连接 `LoadImage` 与 autogrow 输入。
+  - 使用固定 ComfyUI Python 运行真实节点并拦截创建任务：路径 `/v2/video_generation`，首帧为 `mm_file://…` + `role=first_frame`，两张引用图均为 `role=reference_image`，网络请求 0。
+  - 真实 ComfyUI probe：`configured=true`、`base_url_origin=https://metaso.cn`，6 个所需节点全部存在；实例随后关闭，未提交视频。
+  - 完整测试 `53 passed`；ruff lint 与 format check 全绿；设计检查无警告。
+
+## WI-008 — 本地参考视频与音频
+
+- 状态：待批准开始
+- 目标：实现上游 R2V 已暴露的参考视频/音频本地载入、时长/FPS 校验、顺序绑定和无费用 payload 测试。
+- 关联设计：`DESIGN.md` 风险与开放问题“后续范围”；批准后补充独立 `REQ-REFMEDIA-*` 与接口契约。
+- 明确不做：在 WI-007 未闭环前声称 CLI 已支持参考视频/音频。
 
 ## WI-001 — 无费用 CLI 纵向切片
 

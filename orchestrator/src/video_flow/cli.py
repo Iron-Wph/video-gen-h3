@@ -11,7 +11,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from .adapters import REQUIRED_NODES, AiohttpComfyAdapter, FakeComfyAdapter
+from .adapters import (
+    ALL_SUPPORTED_NODES,
+    REQUIRED_NODES,
+    AiohttpComfyAdapter,
+    FakeComfyAdapter,
+)
 from .errors import VideoFlowError
 from .runtime import setup_runtime, start_runtime, stop_runtime
 from .schema import discover_repo_root, load_script
@@ -159,6 +164,10 @@ def run(argv: Sequence[str] | None = None) -> int:
                         name: name in result.available_nodes for name in sorted(REQUIRED_NODES)
                     },
                     "missing_nodes": sorted(REQUIRED_NODES - result.available_nodes),
+                    "supported_nodes": {
+                        name: name in result.available_nodes for name in sorted(ALL_SUPPORTED_NODES)
+                    },
+                    "missing_supported_nodes": sorted(ALL_SUPPORTED_NODES - result.available_nodes),
                     "available_node_count": len(result.available_nodes),
                 },
                 as_json=True,

@@ -5,6 +5,26 @@ from enum import StrEnum
 from typing import Any
 
 
+class GenerationMode(StrEnum):
+    TEXT_TO_VIDEO = "text_to_video"
+    FIRST_LAST_FRAME = "first_last_frame"
+    REFERENCE_TO_VIDEO = "reference_to_video"
+
+
+@dataclass(frozen=True, slots=True)
+class ImageAsset:
+    path: str
+    sha256: str
+    purpose: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class VideoInputs:
+    first_frame: ImageAsset | None = None
+    last_frame: ImageAsset | None = None
+    reference_images: tuple[ImageAsset, ...] = ()
+
+
 @dataclass(frozen=True, slots=True)
 class VideoScript:
     schema_version: int
@@ -17,19 +37,59 @@ class VideoScript:
     resolution: str
     watermark: bool
     output_name: str
+    generation_mode: GenerationMode = GenerationMode.TEXT_TO_VIDEO
+    inputs: VideoInputs = VideoInputs()
 
     @classmethod
     def from_mapping(cls, value: dict[str, Any]) -> VideoScript:
-        return cls(**value)
+        normalized = dict(value)
+        normalized["generation_mode"] = GenerationMode(
+            normalized.pop("generation_mode", GenerationMode.TEXT_TO_VIDEO)
+        )
+        raw_inputs = normalized.pop("inputs", {}) or {}
+
+        def image_asset(raw: dict[str, Any] | None) -> ImageAsset | None:
+            return ImageAsset(**raw) if raw else None
+
+        normalized["inputs"] = VideoInputs(
+            first_frame=image_asset(raw_inputs.get("first_frame")),
+            last_frame=image_asset(raw_inputs.get("last_frame")),
+            reference_images=tuple(
+                ImageAsset(**item) for item in raw_inputs.get("reference_images", [])
+            ),
+        )
+        return cls(**normalized)
+
+    def image_assets(self) -> tuple[ImageAsset, ...]:
+        if self.generation_mode is GenerationMode.FIRST_LAST_FRAME:
+            return tuple(
+                asset
+                for asset in (self.inputs.first_frame, self.inputs.last_frame)
+                if asset is not None
+            )
+        if self.generation_mode is GenerationMode.REFERENCE_TO_VIDEO:
+            return self.inputs.reference_images
+        return ()
 
     def public_spec(self) -> dict[str, Any]:
-        return {
+        spec: dict[str, Any] = {
             "duration_seconds": self.duration_seconds,
             "ratio": self.ratio,
             "resolution": self.resolution,
             "watermark": self.watermark,
             "output_name": self.output_name,
+            "generation_mode": self.generation_mode,
         }
+        if self.image_assets():
+            spec["reference_images"] = [
+                {
+                    "path": asset.path,
+                    "sha256_prefix": asset.sha256[:12],
+                    "purpose": asset.purpose,
+                }
+                for asset in self.image_assets()
+            ]
+        return spec
 
 
 class JobStatus(StrEnum):

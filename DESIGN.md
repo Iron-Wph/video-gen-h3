@@ -4,7 +4,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 状态 | 已批准 |
+| 状态 | 已批准（v0.3 引用图像纵向切片） |
 | 项目画像 | 个人工具（单人使用与维护，无对外用户、无值守运营） |
 | Owner | Wph |
 | 评审人 | Wph |
@@ -17,12 +17,13 @@
 | --- | --- | --- | --- |
 | 2026-08-21 | v0.1 | 记录已批准的 Codex 驱动、文生视频、单镜头和无头 ComfyUI 架构草案 | Codex |
 | 2026-08-21 | v0.2 | 用户批准详细设计、`ADR-004` 及交付面项目级临时规范 | Wph / Codex |
+| 2026-08-21 | v0.3 | 用户批准“脚本→角色图→分镜图→视频”顺序，并放行首帧图生视频与多参考图片生视频的无费用实现 | Wph / Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
 - 背景：上游仓库可在 ComfyUI 中调用 MiniMax H3 兼容 API，但缺少“从创意到结构化脚本、再到无头提交与结果归档”的本地闭环。
-- 目标：用户必须能让 Codex 在仓库中生成可编辑、可校验的单镜头视频脚本，再通过本地 CLI 和 ComfyUI 生成一个 MP4，并保存可追溯的运行记录。
-- 非目标：首版不调用 OpenAI API；不做首尾帧、引用素材、多镜头、拼接成片、Web UI、多用户、远程 ComfyUI、并发批处理或可复现 seed（上游 H3 v2 实际不发送 seed）。
+- 目标：用户必须能让 Codex 按“脚本/剧本→批准角色图→批准分镜/首帧→视频”的顺序生成可编辑、可校验的单镜头项目；CLI 必须支持文本生视频、首帧/可选尾帧生视频及多参考图片生视频，并保存可追溯的运行记录。
+- 非目标：不调用 OpenAI API；v0.3 不做本地参考视频/音频上传、多镜头成片拼接、Web UI、多用户、远程 ComfyUI、并发批处理或可复现 seed（上游 H3 v2 实际不发送 seed）。参考视频/音频的上游节点契约必须先记录并做后续工作项，不得在尚未实现时伪装为已支持。
 
 规模画像：
 
@@ -50,6 +51,9 @@
 | 渲染任务 | 一次经 ComfyUI 排队并调用 H3 的付费生成 | `render_job` | `ENT-RenderJob` |
 | 运行记录 | 不含密钥的请求参数、状态、错误和输出元数据 | `run_record` | `ENT-RunRecord` |
 | 付费门 | 真正调用 H3 前的显式确认条件 | `cost_gate` | `ENT-RenderJob` |
+| 角色主参考图 | 经用户批准、用于锁定角色身份的中性图片，不等同于视频首帧 | `character_identity` | `ENT-ReferenceAsset` |
+| 视频首帧 | 已批准的具体场景构图与开场姿势，传给 H3 时角色为 `first_frame` | `first_frame` | `ENT-ReferenceAsset` |
+| 多参考图片 | 按脚本顺序传给 H3 的图片集合，提示词用 `Image 1..N` 精确引用 | `reference_images` | `ENT-ReferenceAsset` |
 
 ## 5. 功能清单与需求 ID
 
@@ -62,6 +66,10 @@
 | `REQ-005` | 项目必须能用锁定的 Git/uv 基线在本机重建，并通过 `API-005` 证明节点契约可用 | 可维护开发 | P0 |
 | `REQ-006` | 每个真实 H3 任务必须经过付费门，不得因 validate/test 自动产生费用（无对外 API，见时序付费门） | 成本安全 | P0 |
 | `REQ-007` | Token 必须只由本地环境提供，不得进入脚本、工作流、运行记录或 Git（见 `API-006` 与时序“密钥守卫”） | 密钥安全 | P0 |
+| `REQ-REF-001` | schema v2 必须记录生成模式及相对路径+SHA-256 的已批准图片资产，并在付费门前验证路径、类型与哈希（无对外 API，见时序“校验引用资产”） | 视觉资产可追溯 | P0 |
+| `REQ-REF-002` | 首帧/可选尾帧模式必须使用 `MiniMaxH3FirstLastFrameNode`，并把图片连到 `first_frame`/`last_frame` 输入 | 图生视频真实引用 | P0 |
+| `REQ-REF-003` | 多参考图片模式必须使用 `MiniMaxH3ReferenceToVideoNode`，保持图片顺序，并要求 prompt 使用 `Image 1..N` | 多参考真实引用 | P0 |
+| `REQ-REF-004` | 无费用测试必须同时证明本地图片上传到 ComfyUI、API-format 图存在真实连线、节点把素材上传为 `mm_file://{file_id}`，且 H3 `content` 的 role 正确 | 防止“只在提示词声称引用” | P0 |
 
 ## 6. 总体架构
 
@@ -69,8 +77,10 @@
 flowchart LR
   user[Wph] --> codex[Codex]
   codex --> script[(projects/project_id/script.yaml)]
+  codex --> refs[(approved character and storyboard PNGs)]
   user --> cli[video-flow CLI]
   script --> cli
+  refs --> cli
   schema[JSON Schema] --> cli
   cli --> comfy[ComfyUI loopback server]
   env[Local env secrets] --> comfy
@@ -86,6 +96,7 @@ flowchart LR
 - `script_contract` 是脚本 seam；字段语义以“数据字典”为唯一权威，调用者通过其可执行投影 `contracts/video-script.schema.json` 使用。
 - `comfy_adapter` 是 ComfyUI seam；对外只暴露 `probe` 和 `render` 两个高层操作，HTTP/WebSocket/历史查询均隐藏在实现内。
 - `run_store` 是本地归档 seam；以 `run_id` 原子写入状态和输出元数据。
+- `reference_asset` 是图片素材 seam；脚本只保存相对路径、用途和 SHA-256。CLI 必须在付费门前校验，再通过 `API-REF-001` 上传到本地 ComfyUI input，工作流只使用 ComfyUI 返回的文件名。
 - 测试必须用 fake ComfyUI adapter 走与真实运行相同的模块接口，不得在业务层散落 HTTP mock。
 
 交付面与 owning 规则：
@@ -108,6 +119,8 @@ flowchart LR
 erDiagram
   VIDEO_PROJECT ||--|| VIDEO_SCRIPT : owns
   VIDEO_PROJECT ||--o{ RENDER_JOB : starts
+  VIDEO_PROJECT ||--o{ REFERENCE_ASSET : approves
+  VIDEO_SCRIPT ||--o{ REFERENCE_ASSET : binds
   RENDER_JOB ||--|| RUN_RECORD : records
   RUN_RECORD ||--o| VIDEO_ARTIFACT : points_to
   VIDEO_PROJECT {
@@ -119,6 +132,12 @@ erDiagram
     int schema_version
     string prompt
     int duration_seconds
+    string generation_mode
+  }
+  REFERENCE_ASSET {
+    string relative_path PK
+    string sha256
+    string purpose
   }
   RENDER_JOB {
     uuid run_id PK
@@ -141,6 +160,7 @@ erDiagram
 - `ENT-VideoProject`：`projects/{project_id}/` 下的逻辑容器。
 - `ENT-VideoScript`：完整字段语义权威见“数据字典”，机器可执行投影见 `contracts/video-script.schema.json`。
 - `ENT-RenderJob`：状态机见“状态机”节。
+- `ENT-ReferenceAsset`：用户批准的本地图片；角色图、首帧和多参考图片是不同 purpose，不允许因文件相同而混淆语义。
 - `ENT-RunRecord`：每次运行的 JSON 记录，不含 Token。
 - `ENT-VideoArtifact`：成功时的本地 MP4 元数据投影，无独立生命周期。
 
@@ -177,6 +197,13 @@ erDiagram
   - 响应：`200 { "configured": true|false, "base_url_origin": "https://metaso.cn" }`；`base_url_origin` 只保留 scheme + host，用于防止误投到未批准端点。
   - 语义：只读 ComfyUI 进程已解析的环境配置；`configured=false` 必须在付费门前失败。
   - 超时/缓存：5s；不跨运行缓存。
+- **`API-REF-001` uploadReferenceImage** — 实现 `REQ-REF-001`–`REQ-REF-004`
+  - 方法/路径：`POST http://127.0.0.1:8188/upload/image`（multipart）。
+  - 权限：见 `ROLE-Operator`；只允许 loopback。
+  - 请求：字段 `image` 为已通过 SHA-256 校验的 PNG/JPEG/WebP；`type=input`；`subfolder=video_flow/{project_id}/{run_id}`；`overwrite=false`。
+  - 响应：必须包含安全的 `name`、`subfolder`、`type=input`；工作流 `LoadImage.image` 使用 `{subfolder}/{name}`。
+  - 幂等：相同内容由 ComfyUI 内容哈希去重；CLI 对同一资产每次 run 最多上传一次。
+  - 超时/缓存：120s；不缓存；上传失败不得调用 `API-001`。
 
 演进与弃用：自有脚本契约用整数 `schema_version`，当前 `1`；增加可选字段为兼容，删字段/改类型/收紧枚举必须新版本并保留老版读取至少一个本地发布周期。ComfyUI 外部契约由适配器兼容，只对本 CLI 承诺；当前无 deprecated 自有字段。
 
@@ -196,6 +223,10 @@ erDiagram
 | 分辨率 | `resolution` | 同名 | enum | 是 | `768P`/`2K`；未知值拒绝提交 | — | 否 |
 | 水印 | `watermark` | 同名 | boolean | 是 | true/false（配置值，非生命周期，不建状态机） | — | 否 |
 | 输出名 | `output_name` | 文件名 | string | 是 | 安全文件名且以 `.mp4` 结尾 | — | 否 |
+| 生成模式 | `generation_mode` | 同名 | enum | schema v2 是 | `text_to_video`/`first_last_frame`/`reference_to_video`；未知值拒绝 | — | 否 |
+| 引用图片路径 | `path` | 不单独存储 | string | 使用图片模式时是 | 相对 `script.yaml` 所在目录；禁止绝对路径和 `..`；扩展名 PNG/JPEG/WebP | — | 可能，用户图片内容 |
+| 引用图片哈希 | `sha256` | 同名 | string | 使用图片模式时是 | 64 位小写十六进制；文件内容必须匹配 | bytes | 否 |
+| 引用用途 | `purpose` | 同名 | enum | 多参考图片时是 | `character_identity`/`composition`/`style`；列表顺序定义 `Image 1..N` | — | 否 |
 | 渲染状态 | `status` | 运行 JSON | enum | 是 | `prepared`/`queued`/`running`/`succeeded`/`failed`/`timed_out`；未知值当作不可恢复错误 | — | 否 |
 | 运行 ID | `run_id` | 文件名+内容 | uuid | 是 | UUID v4 | — | 否 |
 | Comfy 任务 ID | `prompt_id` | 运行 JSON | uuid/string | 否 | `queued` 后必填 | — | 否 |
@@ -205,9 +236,9 @@ erDiagram
 
 ## 10. 权限与角色
 
-| 角色 \ 操作 | 排队 `API-001` | 监控 `API-002` | 历史 `API-003` | 下载 `API-004` | 节点探测 `API-005` | 密钥探测 `API-006` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ROLE-Operator` (Wph 本机账户) | ✓（需付费门） | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 角色 \ 操作 | 排队 `API-001` | 监控 `API-002` | 历史 `API-003` | 下载 `API-004` | 节点探测 `API-005` | 密钥探测 `API-006` | 上传引用图 `API-REF-001` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ROLE-Operator` (Wph 本机账户) | ✓（需付费门） | ✓ | ✓ | ✓ | ✓ | ✓ | ✓（需资产校验） |
 
 无其他角色和行级可见性。本工具无入站 API 鉴权；安全依赖 macOS 账户文件权限、`.env` 权限和 ComfyUI loopback 绑定。一旦需要 LAN/多用户，必须新增鉴权设计，不得复用本矩阵。
 
@@ -264,14 +295,20 @@ sequenceDiagram
   alt 脚本无效
     CLI-->>User: 字段路径+错误，不发网
   else 脚本有效
+    CLI->>CLI: 校验图片相对路径、类型与 SHA-256 (REQ-REF-001)
     CLI->>Comfy: 检查节点 (API-005)
     CLI->>Comfy: 密钥守卫，只读已配置布尔值 (API-006, REQ-007)
     CLI-->>User: 展示 prompt/规格/成本风险 (REQ-006)
     alt 用户未确认付费门
       CLI-->>User: 停止，不创建任务
     else 用户确认
+      opt 图生视频或多参考图片
+        CLI->>Comfy: 上传已校验图片 (API-REF-001)
+        Comfy-->>CLI: input 文件名与 subfolder
+      end
       CLI->>Comfy: 提交 API-format workflow (API-001)
-      Comfy->>H3: 异步创建视频任务 (MiniMax /v2/video_generation)
+      Comfy->>H3: 图片上传为 mm_file URI (MiniMax /v1/files/upload)
+      Comfy->>H3: 携带 first_frame/last_frame/reference_image role 异步创建视频任务 (MiniMax /v2/video_generation)
       loop 直到终态或 1800s
         Comfy->>H3: 查询任务 (MiniMax /v2/query/video_generation/{task_id})
         H3-->>Comfy: 状态/视频 URL
@@ -308,6 +345,8 @@ CLI 以非零退出码表示失败；`--json` 模式必须输出 RFC 9457 兼容
 | `/errors/render-failed` | 200 后异步失败 | 20 | H3/节点执行失败 | 保留 `prompt_id`，提示账户/请求错误 |
 | `/errors/render-timeout` | N/A | 21 | 1800s 未获得终态 | 保留 `prompt_id`，禁止自动重提交 |
 | `/errors/output-missing` | 200 | 22 | 任务成功但无可下载视频 | 保留历史元数据供排障 |
+| `/errors/reference-invalid` | N/A | 23 | 图片路径、类型、SHA-256 或模式组合无效 | 指向资产序号/字段；不上传、不提交 |
+| `/errors/reference-upload-failed` | 连接/4xx/5xx | 24 | 本地 ComfyUI 拒绝或未返回图片 input 引用 | 不调 `API-001`，保留 run_id |
 
 排障关联：CLI 在网络操作前生成 `run_id`，作为日志、Problem Details `instance=/runs/{run_id}`、运行 JSON 和用户报障短码的统一关联 ID。日志必须通过结构化字段 allowlist 写入，不得打印 headers、`.env` 或 Key 节点完整输入。
 
@@ -384,6 +423,11 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   - Decision：一份脚本对应一次 5–15s 文生视频请求和一个 MP4。
   - Alternatives：多镜头批量（被否：费用/状态管理扩大）；首尾帧（被否：超出首个纵向切片）。
   - Consequences：不引入 FFmpeg 或素材上传契约。
+- **`ADR-006` 已批准图片使用 Tensor 节点而非把 data URI 塞进 prompt history** — Status: Accepted
+  - Context：H3 URL 节点可接受 data URI，但会把完整图片 base64 写进 ComfyUI prompt/history；只在提示词描述图片又不能证明服务实际收到素材。
+  - Decision：本地图片先通过 `API-REF-001` 进入 ComfyUI input，再由 `LoadImage` 连到 Tensor I2V/R2V 节点；节点上传到 MiniMax `/v1/files/upload` 并把 `mm_file://{file_id}` 作为带 role 的 content 项提交。schema v1 文生视频保持兼容，v2 承载图片模式。
+  - Alternatives：URL 节点+data URI（被否：历史膨胀和隐私复制）；公开 URL（被否：需要额外托管）；只在 prompt 写“参考图”（被否：没有机器证据且 API 未收到图片）。
+  - Consequences：适配器新增一次无费用的本地图片上传；真实付费前必须对 `API-REF-001` 和模式对应节点做探测。
 
 ## 19. 验收 / 测试
 
@@ -440,6 +484,26 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   When render 超时
   Then run JSON 状态为 timed_out 且保留 prompt_id
   And API-001 调用次数仍为 1
+
+场景: 首帧图片真实进入 I2V 节点 (REQ-REF-001 / REQ-REF-002 / REQ-REF-004)
+  Given schema v2 指向一张哈希匹配的已批准 PNG
+  When 运行无费用 fake 集成测试
+  Then API-REF-001 收到图片字节恰好一次
+  And API-001 的图包含 LoadImage 到 MiniMaxH3FirstLastFrameNode.first_frame 的连线
+  And Key 节点 Token 为空
+
+场景: 多参考图片顺序与 H3 role 不被提示词替代 (REQ-REF-003 / REQ-REF-004)
+  Given schema v2 按顺序声明角色图和构图图
+  When 构建并执行无费用请求捕获测试
+  Then 两张图片分别连接到 reference_images.image_0 与 image_1
+  And 节点产生两个 role=reference_image 的 content 项
+  And create payload 中包含对应 mm_file URI
+
+场景: 篡改或越界引用在付费门前失败 (REQ-REF-001)
+  Given 图片 SHA-256 不匹配或 path 含 ..
+  When 运行 validate 或 render
+  Then 返回 /errors/reference-invalid
+  And API-REF-001 与 API-001 调用次数均为 0
 ```
 
 测试策略：单元测试覆盖 Schema、状态迁移、密钥优先级、工作流构建和原子存储；集成测试使用本地 fake HTTP/WebSocket ComfyUI；契约测试对真实 `API-005` 执行无费用节点探测；E2E 只有一次经用户确认的 5s/768P 付费冒烟。
@@ -481,7 +545,8 @@ N/A — 项目画像为个人本地工具，无对外用户、生产流量、Fea
 
 - “数据字典”是字段语义的唯一权威；`contracts/video-script.schema.json` 是入仓的可执行投影。Python 类型/校验器必须读取 Schema 或由它生成，禁止再手写一份枚举。
 - CI/本地 verify 必须校验 Schema 自身、有效/无效 fixture，并扫描工作流节点输入与 `API-005` 实际契约。
-- ComfyUI API-format 模板必须由一个构建器填充脚本字段，测试以快照锁定 class_type/输入映射；禁止在 CLI 多处修改原始 JSON。
+- ComfyUI API-format 模板必须由一个按 `generation_mode` 分派的构建器填充脚本字段，测试以快照锁定 class_type、`LoadImage` 连线、引用顺序和输入映射；禁止在 CLI 多处修改原始 JSON。
+- `REQ-REF-004` 的无费用请求捕获必须覆盖两层：CLI→ComfyUI 的 `/prompt` 图，以及自定义节点→H3 的 `/v2/video_generation` content role；任何一层只靠文档或 prompt 文本都不得验收。
 - 上游节点或 ComfyUI 升级的 PR 必须先跑无费用 `API-005` 契约探测，不得用付费生成作为首个兼容检查。
 
 ## 25. 迁移 / 数据回填
@@ -510,4 +575,6 @@ N/A — 新的个人工具，无数据库、存量脚本或 schema 迁移。
 | 兼容风险 | 节点 README 的 ComfyUI v0.30.0 与 `requires-comfyui >=1.0.0` 矛盾；必须以真实节点加载/`API-005` 为证据 | Codex | M3 |
 | 外部风险 | metaso 的 SLA、任务失败是否扣费、返回格式边界未有可机械验证的官方契约 | Wph/Codex | M4 前先用无费用账户/文档检查，仍不确定则只做一次冒烟 |
 | 内容风险 | 提示词可包含个人信息、受限内容或他人权利素材；MVP 无自动内容审核 | Wph | 每次付费门由用户检查最终 prompt |
+| 隐私风险 | 参考图片会上传给 metaso/MiniMax；付费门必须展示相对路径、SHA-256 前缀、用途和顺序，用户批准即表示确认有权上传 | Wph | 每次含引用素材的付费提交前 |
+| 后续范围 | 上游 R2V 支持最多 3 个参考视频和 3 段音频、各自总时长 15s；v0.3 尚未实现本地载入/上传与时长探测 | Wph/Codex | 图片纵向切片通过后进入下一工作项 |
 | 安全风险 | `.env` 是明文本地密钥；macOS Keychain 加固未纳入 MVP | Wph | 首个成功冒烟后评估 |

@@ -1,0 +1,28 @@
+schema_version: 2
+project_id: orange-cat-dance
+title: 橘猫跳舞·多参考生视频
+source_idea: 使用角色身份图和客厅构图图，生成一段固定机位的五秒橘猫舞蹈。
+generation_mode: reference_to_video
+inputs:
+  reference_images:
+    - path: characters/orange-cat-reference-v01.png
+      sha256: 1fee15a954681407783685428d6462c608ca67af0445ec7cf801b9b093a24575
+      purpose: character_identity
+    - path: keyframes/ORANGE_CAT_SC01_SH01_v01_kf-first.png
+      sha256: 2b23b773fce2d619cd86f5f0cc485d8e41837b12a5e497f2042bd8df611e533f
+      purpose: composition
+prompt: >-
+  Image 1 只用于锁定同一只橘猫的身份、脸型、琥珀色眼睛、虎斑花纹、白色下巴、白色胸毛和身体比例，
+  不复制灰色背景与坐姿。Image 2 用于锁定客厅、构图、机位、姿势起点和画面左侧暖色窗光。
+  00:00-00:00.5，猫用后腿稳定直立，双爪弯在胸前，轻微下压等待节拍。00:00.5-00:01.5，
+  身体重心移向画面左侧，双爪摆向右侧。00:01.5-00:02.5，重心移向画面右侧，双爪摆向左侧，
+  头部轻点。00:02.5-00:03.5，原地向画面左侧缓慢转约 45 度，尾巴反向摆动，再回到正面。
+  00:03.5-00:04.0，回到中央并停止左右摆动。00:04.0-00:05.0，双爪举到耳朵两侧，
+  保持对称胜利姿势直到结束。固定中远景全身构图，猫胸口高度，50mm 等效镜头，相机完全锁定，
+  不推拉、不摇移、不切镜。后脚不滑动；不要额外肢体、融合爪、脸或花纹漂移、完整 360 度旋转、
+  张嘴说话、额外动物、文字、字幕、标志或水印。
+duration_seconds: 5
+ratio: "16:9"
+resolution: 768P
+watermark: false
+output_name: orange-cat-dance-r2v.mp4

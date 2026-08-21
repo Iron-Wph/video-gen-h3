@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -7,8 +8,8 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from .errors import script_invalid
-from .models import VideoScript
+from .errors import reference_invalid, script_invalid
+from .models import ImageAsset, VideoScript
 
 
 def discover_repo_root() -> Path:
@@ -52,4 +53,31 @@ def load_script(path: Path, *, schema_path: Path | None = None) -> VideoScript:
             error_path=field_path,
         )
 
-    return VideoScript.from_mapping(raw)
+    script = VideoScript.from_mapping(raw)
+    for index, asset in enumerate(script.image_assets()):
+        asset_path = resolve_image_asset(source, asset)
+        digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+        if digest != asset.sha256:
+            raise reference_invalid(
+                f"Reference image SHA-256 does not match: {asset.path}",
+                error_path=f"$.inputs.image_assets[{index}].sha256",
+            )
+    return script
+
+
+def resolve_image_asset(script_path: Path, asset: ImageAsset) -> Path:
+    relative = Path(asset.path)
+    if relative.is_absolute() or ".." in relative.parts or "\\" in asset.path:
+        raise reference_invalid(f"Reference image path must stay inside the project: {asset.path}")
+    if relative.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+        raise reference_invalid(f"Unsupported reference image type: {relative.suffix or '(none)'}")
+    project_dir = script_path.resolve().parent
+    try:
+        candidate = (project_dir / relative).resolve(strict=True)
+    except OSError as exc:
+        raise reference_invalid(f"Reference image does not exist: {asset.path}") from exc
+    if not candidate.is_relative_to(project_dir) or not candidate.is_file():
+        raise reference_invalid(
+            f"Reference image path must resolve to a project file: {asset.path}"
+        )
+    return candidate

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import mimetypes
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -11,10 +12,18 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import aiohttp
 
-from .errors import comfy_unreachable, queue_rejected
+from .errors import VideoFlowError, comfy_unreachable, queue_rejected, reference_upload_failed
 from .models import JobStatus, ProbeResult, RenderEvent
 
 REQUIRED_NODES = frozenset({"MiniMaxH3KeyNode", "MiniMaxH3TextToVideoNode", "SaveVideo"})
+ALL_SUPPORTED_NODES = frozenset(
+    {
+        *REQUIRED_NODES,
+        "LoadImage",
+        "MiniMaxH3FirstLastFrameNode",
+        "MiniMaxH3ReferenceToVideoNode",
+    }
+)
 
 
 class HistoryUnavailable(RuntimeError):
@@ -31,6 +40,8 @@ class ComfyAdapter(Protocol):
     def render(self, workflow: dict[str, Any], run_id: str) -> AsyncIterator[RenderEvent]: ...
 
     async def recover(self, prompt_id: str) -> RenderEvent | None: ...
+
+    async def upload_image(self, path: Path, *, project_id: str, run_id: str) -> str: ...
 
 
 class AiohttpComfyAdapter:
@@ -149,6 +160,51 @@ class AiohttpComfyAdapter:
             prompt_id=prompt_id,
             error_detail="Timed out while waiting for ComfyUI history.",
         )
+
+    async def upload_image(self, path: Path, *, project_id: str, run_id: str) -> str:
+        subfolder = f"video_flow/{project_id}/{run_id}"
+        form = aiohttp.FormData()
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        try:
+            with path.open("rb") as image_file:
+                form.add_field(
+                    "image",
+                    image_file,
+                    filename=path.name,
+                    content_type=content_type,
+                )
+                form.add_field("type", "input")
+                form.add_field("subfolder", subfolder)
+                form.add_field("overwrite", "false")
+                async with aiohttp.ClientSession(
+                    timeout=aiohttp.ClientTimeout(total=120)
+                ) as session:
+                    async with session.post(f"{self.base_url}/upload/image", data=form) as response:
+                        if response.status < 200 or response.status >= 300:
+                            raise reference_upload_failed(
+                                f"ComfyUI image upload failed with HTTP {response.status}."
+                            )
+                        payload = await response.json()
+        except VideoFlowError:
+            raise
+        except (OSError, aiohttp.ClientError, TimeoutError) as exc:
+            raise reference_upload_failed("ComfyUI image upload failed.") from exc
+        if not isinstance(payload, dict):
+            raise reference_upload_failed("ComfyUI image upload response is invalid.")
+        name = payload.get("name")
+        returned_subfolder = payload.get("subfolder")
+        upload_type = payload.get("type")
+        if (
+            not isinstance(name, str)
+            or not name
+            or Path(name).name != name
+            or returned_subfolder != subfolder
+            or upload_type != "input"
+        ):
+            raise reference_upload_failed(
+                "ComfyUI image upload returned an unsafe input reference."
+            )
+        return f"{subfolder}/{name}"
 
     async def recover(self, prompt_id: str) -> RenderEvent | None:
         timeout = aiohttp.ClientTimeout(total=None, connect=5, sock_connect=5, sock_read=120)
@@ -338,7 +394,7 @@ class AiohttpComfyAdapter:
 
     @staticmethod
     def _compatible_nodes(object_info: dict[str, Any]) -> frozenset[str]:
-        available = {str(name) for name in object_info if name not in REQUIRED_NODES}
+        available = {str(name) for name in object_info if name not in ALL_SUPPORTED_NODES}
         expected_inputs = {
             "MiniMaxH3KeyNode": {"base_url", "token"},
             "MiniMaxH3TextToVideoNode": {
@@ -351,6 +407,25 @@ class AiohttpComfyAdapter:
                 "watermark",
             },
             "SaveVideo": {"video", "filename_prefix", "format", "codec"},
+            "LoadImage": {"image"},
+            "MiniMaxH3FirstLastFrameNode": {
+                "key",
+                "prompt",
+                "first_frame",
+                "resolution",
+                "duration",
+                "seed",
+                "watermark",
+            },
+            "MiniMaxH3ReferenceToVideoNode": {
+                "key",
+                "prompt",
+                "resolution",
+                "ratio",
+                "duration",
+                "seed",
+                "watermark",
+            },
         }
         for name, expected in expected_inputs.items():
             node = object_info.get(name)
@@ -368,16 +443,19 @@ class FakeComfyAdapter:
 
     def __init__(self) -> None:
         self.submission_count = 0
+        self.upload_count = 0
+        self.uploaded_images: list[bytes] = []
+        self.last_workflow: dict[str, Any] | None = None
 
     async def probe(self) -> ProbeResult:
         return ProbeResult(
             configured=True,
             base_url_origin="https://metaso.cn",
-            available_nodes=REQUIRED_NODES,
+            available_nodes=ALL_SUPPORTED_NODES,
         )
 
     async def render(self, workflow: dict[str, Any], run_id: str) -> AsyncIterator[RenderEvent]:
-        del workflow
+        self.last_workflow = workflow
         self.submission_count += 1
         prompt_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"fake:{run_id}"))
         yield RenderEvent(JobStatus.QUEUED, prompt_id=prompt_id)
@@ -397,3 +475,8 @@ class FakeComfyAdapter:
             video_bytes=b"\x00\x00\x00\x18ftypmp42video-flow-fake-recovery",
             output_metadata={"source": "fake", "network_requests": 0},
         )
+
+    async def upload_image(self, path: Path, *, project_id: str, run_id: str) -> str:
+        self.upload_count += 1
+        self.uploaded_images.append(path.read_bytes())
+        return f"video_flow/{project_id}/{run_id}/{path.name}"

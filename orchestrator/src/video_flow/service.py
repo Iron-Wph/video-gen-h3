@@ -5,7 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .adapters import REQUIRED_NODES, ComfyAdapter
+from .adapters import ComfyAdapter
 from .errors import (
     VideoFlowError,
     cost_confirmation_required,
@@ -16,9 +16,9 @@ from .errors import (
 )
 from .lock import paid_render_lock
 from .models import JobStatus, VideoScript
-from .schema import load_script
+from .schema import load_script, resolve_image_asset
 from .store import RunStore
-from .workflow import build_t2v_workflow
+from .workflow import build_workflow, required_nodes
 
 APPROVED_H3_ORIGINS = frozenset({"https://metaso.cn"})
 _SECRET_FIELD_NAMES = frozenset({"api_key", "apikey", "authorization", "secret", "token"})
@@ -77,7 +77,7 @@ async def render_script(
     store = RunStore(repo_root, script)
     try:
         probe = await adapter.probe()
-        missing = REQUIRED_NODES - probe.available_nodes
+        missing = required_nodes(script) - probe.available_nodes
         if missing:
             detail = "Missing required ComfyUI nodes: " + ", ".join(sorted(missing))
             store.transition(JobStatus.FAILED, error={"type": "/errors/node-incompatible"})
@@ -106,7 +106,15 @@ async def render_script(
 
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
-            workflow = build_t2v_workflow(script, store.run_id)
+            uploaded_images: dict[str, str] = {}
+            for asset in script.image_assets():
+                local_path = resolve_image_asset(script_path, asset)
+                uploaded_images[asset.path] = await adapter.upload_image(
+                    local_path,
+                    project_id=script.project_id,
+                    run_id=store.run_id,
+                )
+            workflow = build_workflow(script, store.run_id, uploaded_images)
             scanned_file_count, secret_file_path = _scan_submission_payloads(script, workflow)
             if secret_file_path:
                 store.record_event(
