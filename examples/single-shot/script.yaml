@@ -1,0 +1,13 @@
+schema_version: 1
+project_id: single-shot-demo
+title: 露珠里的微观城市
+source_idea: 清晨花瓣上的露珠中倒映出一座苏醒的微观未来城市。
+prompt: >-
+  单一连续的电影镜头，清晨的微距视角缓慢推近一片带有露珠的红色花瓣。
+  露珠中倒映出一座正在苏醒的微观未来城市，细小的飞行器在透明高楼之间穿行，
+  暖金色日光逐渐照亮城市。真实的浅景深，柔和体积光，自然的镜头运动，高细节，无字幕。
+duration_seconds: 5
+ratio: "16:9"
+resolution: 768P
+watermark: false
+output_name: dew-city.mp4

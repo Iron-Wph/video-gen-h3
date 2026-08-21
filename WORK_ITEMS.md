@@ -4,7 +4,7 @@
 
 ## WI-001 — 无费用 CLI 纵向切片
 
-- 状态：进行中
+- 状态：已完成
 - 目标：从 YAML 脚本校验到 fake ComfyUI 成功输出 MP4 和 run JSON，证明模块 seam 可用且不产生真实费用。
 - 关联设计：`REQ-001`、`REQ-002`、`REQ-003`、`REQ-004`、`REQ-006`；`ADR-003`、`ADR-005`。
 - 输入：`contracts/video-script.schema.json`、一份有效 fixture、一组无效 fixture。
@@ -19,10 +19,16 @@
 - 发布目标：本地 mock，0 付费请求。
 - 验证命令：
   - `uv sync --project orchestrator --extra dev`
-  - `uv run --project orchestrator pytest`
-  - `uv run --project orchestrator video-flow validate ../examples/single-shot/script.yaml`
-  - `uv run --project orchestrator video-flow render ../examples/single-shot/script.yaml --fake --confirm-cost`
+  - `uv run --project orchestrator pytest -c orchestrator/pyproject.toml orchestrator/tests`
+  - `uv run --project orchestrator video-flow validate examples/single-shot/script.yaml`
+  - `uv run --project orchestrator video-flow render examples/single-shot/script.yaml --fake --confirm-cost`
 - 预期证据：pytest 全绿；CLI 退出 0；非空 MP4 与脱敏 run JSON；付费网络调用计数=0。
+- 完成证据（2026-08-21）：
+  - `uv run --project orchestrator pytest -c orchestrator/pyproject.toml orchestrator/tests` → `12 passed in 0.07s`。
+  - `ruff check` → `All checks passed!`；`ruff format --check` 通过。
+  - 样例 `examples/single-shot/script.yaml` 校验退出 0。
+  - fake run `27fd3058-f64f-43ea-91d5-d9755d51b80e` 经 `prepared → queued → running → succeeded`，产物 31 bytes，`source=fake`、网络请求 0。
+  - run JSON 无 `prompt`/`token` 键；工作流 Key 节点 `base_url`/`token` 均为空。
 
 ## WI-002 — 节点环境密钥与健康端点
 

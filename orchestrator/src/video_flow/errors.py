@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(slots=True)
+class VideoFlowError(Exception):
+    error_type: str
+    title: str
+    detail: str
+    exit_code: int
+    extra: dict[str, Any] | None = None
+
+    def __str__(self) -> str:
+        return self.detail
+
+    def as_problem(self, run_id: str | None = None) -> dict[str, Any]:
+        problem: dict[str, Any] = {
+            "type": self.error_type,
+            "title": self.title,
+            "detail": self.detail,
+        }
+        if run_id:
+            problem["instance"] = f"/runs/{run_id}"
+        if self.extra:
+            problem.update(self.extra)
+        return problem
+
+
+def script_invalid(detail: str, *, path: str | None = None) -> VideoFlowError:
+    extra = {"path": path} if path else None
+    return VideoFlowError(
+        "/errors/script-invalid",
+        "Video script is invalid",
+        detail,
+        2,
+        extra,
+    )
+
+
+def cost_confirmation_required() -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/cost-confirmation-required",
+        "Paid generation confirmation is required",
+        "No workflow was submitted. Re-run with --confirm-cost after reviewing the prompt.",
+        3,
+    )
+
+
+def node_incompatible(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/node-incompatible",
+        "ComfyUI node contract is incompatible",
+        detail,
+        11,
+    )
+
+
+def render_failed(detail: str) -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/render-failed",
+        "Video generation failed",
+        detail,
+        20,
+    )
