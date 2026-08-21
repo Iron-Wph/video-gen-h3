@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 
+import video_flow.service as service_module
 from video_flow.adapters import FakeComfyAdapter
 from video_flow.errors import VideoFlowError, queue_rejected
 from video_flow.models import JobStatus, ProbeResult, RenderEvent
@@ -89,6 +90,17 @@ class UnapprovedOriginAdapter(FakeComfyAdapter):
         )
 
 
+class MissingCredentialAdapter(FakeComfyAdapter):
+    async def probe(self) -> ProbeResult:
+        return ProbeResult(
+            configured=False,
+            base_url_origin="https://metaso.cn",
+            available_nodes=frozenset(
+                {"MiniMaxH3KeyNode", "MiniMaxH3TextToVideoNode", "SaveVideo"}
+            ),
+        )
+
+
 class QueueRejectedAdapter(FakeComfyAdapter):
     async def render(self, workflow, run_id):
         del workflow, run_id
@@ -122,6 +134,61 @@ async def test_unapproved_h3_origin_stops_before_submission(
 
     assert raised.value.error_type == "/errors/endpoint-not-approved"
     assert raised.value.run_id
+    assert adapter.submission_count == 0
+
+
+async def test_missing_credential_is_not_reported_as_secret_scan_hit(
+    tmp_path, valid_script_data, write_script
+):
+    adapter = MissingCredentialAdapter()
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_script(
+            write_script(valid_script_data),
+            adapter=adapter,
+            repo_root=tmp_path,
+            confirm_cost=True,
+        )
+
+    record = json.loads(
+        (
+            tmp_path / "projects" / "test-project" / "runs" / raised.value.run_id / "run.json"
+        ).read_text()
+    )
+    assert "EVT:secret_guard_failed" not in {event.get("event") for event in record["events"]}
+
+
+async def test_secret_scan_hit_stops_before_submission_without_recording_value(
+    tmp_path, valid_script_data, write_script, monkeypatch
+):
+    adapter = FakeComfyAdapter()
+    original_builder = service_module.build_t2v_workflow
+    marker = "synthetic-credential-" + str(uuid.uuid4())
+
+    def unsafe_builder(script, run_id):
+        workflow = original_builder(script, run_id)
+        workflow["1"]["inputs"]["token"] = marker
+        return workflow
+
+    monkeypatch.setattr(service_module, "build_t2v_workflow", unsafe_builder)
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_script(
+            write_script(valid_script_data),
+            adapter=adapter,
+            repo_root=tmp_path,
+            confirm_cost=True,
+        )
+
+    record_text = (
+        tmp_path / "projects" / "test-project" / "runs" / raised.value.run_id / "run.json"
+    ).read_text()
+    record = json.loads(record_text)
+    failed_event = next(
+        event for event in record["events"] if event.get("event") == "EVT:secret_guard_failed"
+    )
+    assert failed_event["file_path"] == "pending-workflow.json"
+    assert marker not in record_text
     assert adapter.submission_count == 0
 
 

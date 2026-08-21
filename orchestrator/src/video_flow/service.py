@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from .store import RunStore
 from .workflow import build_t2v_workflow
 
 APPROVED_H3_ORIGINS = frozenset({"https://metaso.cn"})
+_SECRET_FIELD_NAMES = frozenset({"api_key", "apikey", "authorization", "secret", "token"})
 
 
 def script_summary(script: VideoScript) -> dict[str, Any]:
@@ -29,6 +31,38 @@ def script_summary(script: VideoScript) -> dict[str, Any]:
         "prompt": script.prompt,
         **script.public_spec(),
     }
+
+
+def _secret_field_path(value: object, *, prefix: str) -> str | None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            field_name = str(key).lower().replace("-", "_")
+            item_path = f"{prefix}.{key}"
+            if field_name in _SECRET_FIELD_NAMES and item is not None and item != "":
+                return item_path
+            found = _secret_field_path(item, prefix=item_path)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            found = _secret_field_path(item, prefix=f"{prefix}[{index}]")
+            if found:
+                return found
+    return None
+
+
+def _scan_submission_payloads(
+    script: VideoScript,
+    workflow: dict[str, Any],
+) -> tuple[int, str | None]:
+    payloads = (
+        ("script.yaml", asdict(script)),
+        ("pending-workflow.json", workflow),
+    )
+    for file_path, payload in payloads:
+        if _secret_field_path(payload, prefix="$"):
+            return len(payloads), file_path
+    return len(payloads), None
 
 
 async def render_script(
@@ -49,11 +83,6 @@ async def render_script(
             store.transition(JobStatus.FAILED, error={"type": "/errors/node-incompatible"})
             raise node_incompatible(detail)
         if not probe.configured:
-            store.record_event(
-                "EVT:secret_guard_failed",
-                reason="credential_missing",
-                file_path=".env",
-            )
             store.transition(JobStatus.FAILED, error={"type": "/errors/secret-missing"})
             raise VideoFlowError(
                 "/errors/secret-missing",
@@ -62,11 +91,6 @@ async def render_script(
                 4,
             )
         if probe.base_url_origin not in APPROVED_H3_ORIGINS:
-            store.record_event(
-                "EVT:secret_guard_failed",
-                reason="endpoint_not_approved",
-                file_path=".env",
-            )
             store.transition(
                 JobStatus.FAILED,
                 error={"type": "/errors/endpoint-not-approved"},
@@ -83,10 +107,11 @@ async def render_script(
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
             workflow = build_t2v_workflow(script, store.run_id)
-            if workflow["1"]["inputs"].get("token"):
+            scanned_file_count, secret_file_path = _scan_submission_payloads(script, workflow)
+            if secret_file_path:
                 store.record_event(
                     "EVT:secret_guard_failed",
-                    file_path="workflow.node.1.inputs.token",
+                    file_path=secret_file_path,
                 )
                 raise VideoFlowError(
                     "/errors/secret-guard-failed",
@@ -96,7 +121,7 @@ async def render_script(
                 )
             store.record_event(
                 "EVT:secret_guard_passed",
-                scanned_file_count=2,
+                scanned_file_count=scanned_file_count,
                 base_url_origin=probe.base_url_origin,
             )
             async for event in adapter.render(workflow, store.run_id):
