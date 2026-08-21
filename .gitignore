@@ -17,3 +17,11 @@ env/
 Thumbs.db
 
 *.log
+
+# Local credentials and generated/runtime data
+.env
+.env.*
+!.env.example
+.runtime/
+projects/*/runs/
+projects/*/outputs/

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/contracts/video-script.schema.json",
+  "title": "MiniMax H3 single-shot video script",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "title",
+    "source_idea",
+    "prompt",
+    "duration_seconds",
+    "ratio",
+    "resolution",
+    "watermark",
+    "output_name"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "source_idea": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000
+    },
+    "duration_seconds": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 15
+    },
+    "ratio": {
+      "type": "string",
+      "enum": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+    },
+    "resolution": {
+      "type": "string",
+      "enum": ["768P", "2K"]
+    },
+    "watermark": {
+      "type": "boolean"
+    },
+    "output_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.mp4$"
+    }
+  }
+}
