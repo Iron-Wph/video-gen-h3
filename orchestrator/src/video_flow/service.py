@@ -17,6 +17,7 @@ from .errors import (
 from .lock import paid_render_lock
 from .media import cleanup_staged_media, stage_script_media
 from .models import JobStatus, VideoScript
+from .project import materialize_shot, require_shot_render_ready
 from .schema import load_script, resolve_image_asset
 from .store import RunStore
 from .workflow import build_workflow, required_nodes
@@ -73,9 +74,10 @@ async def render_script(
     repo_root: Path,
     confirm_cost: bool,
     enforce_paid_lock: bool = False,
+    project_shot_id: str | None = None,
 ) -> RunStore:
     script = load_script(script_path)
-    store = RunStore(repo_root, script)
+    store = RunStore(repo_root, script, shot_id=project_shot_id)
     try:
         probe = await adapter.probe()
         missing = required_nodes(script) - probe.available_nodes
@@ -104,6 +106,14 @@ async def render_script(
             )
         if not confirm_cost:
             raise cost_confirmation_required()
+        if project_shot_id:
+            store.record_event(
+                "EVT:shot_cost_approved",
+                project_id=script.project_id,
+                shot_id=project_shot_id,
+                duration_seconds=script.duration_seconds,
+                resolution=script.resolution,
+            )
 
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
@@ -154,6 +164,13 @@ async def render_script(
                 async for event in adapter.render(workflow, store.run_id):
                     if event.status is JobStatus.QUEUED:
                         store.transition(JobStatus.QUEUED, prompt_id=event.prompt_id)
+                        if project_shot_id:
+                            store.record_event(
+                                "EVT:render_queued",
+                                project_id=script.project_id,
+                                shot_id=project_shot_id,
+                                prompt_id=event.prompt_id,
+                            )
                     elif event.status is JobStatus.RUNNING:
                         store.transition(JobStatus.RUNNING, prompt_id=event.prompt_id)
                     elif event.status is JobStatus.SUCCEEDED:
@@ -207,6 +224,27 @@ async def render_script(
         error = render_failed(str(exc))
         error.run_id = store.run_id
         raise error from exc
+
+
+async def render_project_shot(
+    project_path: Path,
+    shot_id: str,
+    *,
+    adapter: ComfyAdapter,
+    repo_root: Path,
+    confirm_cost: bool,
+    enforce_paid_lock: bool = False,
+) -> RunStore:
+    require_shot_render_ready(project_path, shot_id, repo_root=repo_root)
+    script_path = materialize_shot(project_path, shot_id)
+    return await render_script(
+        script_path,
+        adapter=adapter,
+        repo_root=repo_root,
+        confirm_cost=confirm_cost,
+        enforce_paid_lock=enforce_paid_lock,
+        project_shot_id=shot_id,
+    )
 
 
 async def recover_run(record_path: Path, *, adapter: ComfyAdapter) -> RunStore:

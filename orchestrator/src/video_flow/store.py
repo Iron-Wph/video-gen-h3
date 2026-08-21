@@ -45,7 +45,14 @@ def _script_hash(script: VideoScript) -> str:
 
 
 class RunStore:
-    def __init__(self, repo_root: Path, script: VideoScript, run_id: str | None = None):
+    def __init__(
+        self,
+        repo_root: Path,
+        script: VideoScript,
+        run_id: str | None = None,
+        *,
+        shot_id: str | None = None,
+    ):
         self.run_id = run_id or str(uuid.uuid4())
         self.run_dir = repo_root / "projects" / script.project_id / "runs" / self.run_id
         self.record_path = self.run_dir / "run.json"
@@ -55,6 +62,7 @@ class RunStore:
             "schema_version": 1,
             "run_id": self.run_id,
             "project_id": script.project_id,
+            "shot_id": shot_id,
             "script_sha256": _script_hash(script),
             "spec": script.public_spec(),
             "status": JobStatus.PREPARED,

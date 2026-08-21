@@ -13,7 +13,13 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from .errors import keyframe_approval_required, project_invalid, template_unsafe
+from .errors import (
+    VideoFlowError,
+    keyframe_approval_required,
+    project_invalid,
+    shot_not_ready,
+    template_unsafe,
+)
 from .schema import default_schema_path, load_script
 
 _TEMPLATE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
@@ -79,6 +85,90 @@ def project_summary(project: dict[str, Any]) -> dict[str, Any]:
             for shot in shots
         ],
     }
+
+
+def project_status(project_path: Path, *, repo_root: Path) -> dict[str, Any]:
+    project = load_project(project_path)
+    records = _project_run_records(repo_root, project)
+    shots = [
+        _shot_status(
+            project_path,
+            shot,
+            records.get(shot["shot_id"], []),
+            resolution=project["resolution"],
+        )
+        for shot in project["shots"]
+    ]
+    if all(shot["status"] == "succeeded" for shot in shots):
+        status = "ready_to_assemble"
+    elif any(shot["status"] in {"queued", "running", "timed_out"} for shot in shots):
+        status = "in_progress"
+    elif any(shot["status"] == "succeeded" for shot in shots):
+        status = "awaiting_approval"
+    elif all(shot["status"] == "draft" for shot in shots):
+        status = "draft"
+    else:
+        status = "awaiting_approval"
+    return {
+        "project_id": project["project_id"],
+        "status": status,
+        "succeeded_shots": sum(shot["status"] == "succeeded" for shot in shots),
+        "shot_count": len(shots),
+        "shots": shots,
+    }
+
+
+def next_shot(project_path: Path, *, repo_root: Path) -> dict[str, Any]:
+    status = project_status(project_path, repo_root=repo_root)
+    candidate = next(
+        (shot for shot in status["shots"] if shot["status"] != "succeeded"),
+        None,
+    )
+    return {
+        "project_id": status["project_id"],
+        "project_status": status["status"],
+        "candidate": candidate,
+        "submits_workflow": False,
+    }
+
+
+def require_shot_render_ready(
+    project_path: Path,
+    shot_id: str,
+    *,
+    repo_root: Path,
+) -> dict[str, Any]:
+    project = load_project(project_path)
+    shot = _find_shot(project, shot_id)
+    state = project_status(project_path, repo_root=repo_root)
+    by_id = {item["shot_id"]: item for item in state["shots"]}
+    current = by_id[shot_id]
+    if current["status"] == "succeeded":
+        raise shot_not_ready(f"Shot {shot_id} already has a successful render.")
+    active = next(
+        (item for item in state["shots"] if item["status"] in {"queued", "running", "timed_out"}),
+        None,
+    )
+    if active:
+        raise shot_not_ready(
+            f"Shot {active['shot_id']} is {active['status']}; recover or resolve it before "
+            "another paid submission."
+        )
+    current_index = next(
+        index for index, item in enumerate(project["shots"]) if item["shot_id"] == shot_id
+    )
+    incomplete_prior = next(
+        (
+            item["shot_id"]
+            for item in project["shots"][:current_index]
+            if by_id[item["shot_id"]]["status"] != "succeeded"
+        ),
+        None,
+    )
+    if incomplete_prior:
+        raise shot_not_ready(f"Shot {incomplete_prior} must succeed before rendering {shot_id}.")
+    require_shot_keyframe_approval(project_path, shot)
+    return shot
 
 
 def materialize_shot(project_path: Path, shot_id: str) -> Path:
@@ -388,6 +478,78 @@ def _find_shot(project: dict[str, Any], shot_id: str) -> dict[str, Any]:
         return next(item for item in project["shots"] if item["shot_id"] == shot_id)
     except StopIteration as exc:
         raise project_invalid(f"Unknown shot_id: {shot_id}") from exc
+
+
+def _project_run_records(
+    repo_root: Path,
+    project: dict[str, Any],
+) -> dict[str, list[dict[str, Any]]]:
+    records: dict[str, list[dict[str, Any]]] = {}
+    run_root = repo_root.resolve() / "projects" / project["project_id"] / "runs"
+    shot_ids = {shot["shot_id"] for shot in project["shots"]}
+    if not run_root.exists():
+        return records
+    for record_path in sorted(run_root.glob("*/run.json")):
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise project_invalid(f"Cannot read run record: {record_path}") from exc
+        if not isinstance(record, dict):
+            raise project_invalid(f"Run record is not an object: {record_path}")
+        shot_id = record.get("shot_id")
+        if shot_id not in shot_ids:
+            continue
+        records.setdefault(shot_id, []).append({**record, "record": str(record_path)})
+    return records
+
+
+def _shot_status(
+    project_path: Path,
+    shot: dict[str, Any],
+    records: list[dict[str, Any]],
+    *,
+    resolution: str,
+) -> dict[str, Any]:
+    ordered = sorted(records, key=lambda item: str(item.get("updated_at", "")), reverse=True)
+    successful = next((item for item in ordered if item.get("status") == "succeeded"), None)
+    latest = ordered[0] if ordered else None
+    if successful:
+        status = "succeeded"
+        selected = successful
+    elif latest and latest.get("status") in {
+        "queued",
+        "running",
+        "timed_out",
+        "failed",
+    }:
+        status = str(latest["status"])
+        selected = latest
+    elif latest and latest.get("status") == "prepared":
+        status = "awaiting_approval"
+        selected = latest
+    else:
+        selected = None
+        try:
+            require_shot_keyframe_approval(project_path, shot)
+        except VideoFlowError as exc:
+            if exc.error_type != "/errors/keyframe-approval-required":
+                raise
+            status = "needs_keyframe_approval"
+        else:
+            status = "awaiting_approval"
+    return {
+        "shot_id": shot["shot_id"],
+        "status": status,
+        "beat": shot["beat"],
+        "story_function": shot["story_function"],
+        "prompt": shot["render"]["prompt"],
+        "generation_mode": shot["render"]["generation_mode"],
+        "duration_seconds": shot["generation_duration_seconds"],
+        "resolution": resolution,
+        "run_id": selected.get("run_id") if selected else None,
+        "record": selected.get("record") if selected else None,
+        "requires_cost_confirmation": status in {"awaiting_approval", "failed"},
+    }
 
 
 def _resolve_project_asset(project_path: Path, asset: dict[str, Any]) -> Path:

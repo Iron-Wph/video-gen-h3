@@ -8,6 +8,7 @@ from video_flow.cli import _storage_warning, run
 
 
 def _write_t2v_project(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     project = {
         "project_schema_version": 1,
         "project_id": "cli-project",
@@ -141,3 +142,72 @@ def test_project_validate_and_materialize_commands(tmp_path, capsys):
     assert materialize_exit == 0
     assert materialize_payload["shot_id"] == "SC01_SH01"
     assert (tmp_path / "shots" / "SC01_SH01" / "script.yaml").is_file()
+
+
+def test_project_next_status_and_render_shot_commands(tmp_path, capsys):
+    project_path = _write_t2v_project(tmp_path / "creative")
+    repo_root = tmp_path / "repo"
+
+    next_exit = run(
+        [
+            "--json",
+            "project",
+            "next",
+            str(project_path),
+            "--repo-root",
+            str(repo_root),
+        ]
+    )
+    next_payload = json.loads(capsys.readouterr().out)
+    assert next_exit == 0
+    assert next_payload["candidate"]["shot_id"] == "SC01_SH01"
+    assert next_payload["candidate"]["status"] == "awaiting_approval"
+    assert next_payload["submits_workflow"] is False
+
+    no_cost_exit = run(
+        [
+            "--json",
+            "project",
+            "render-shot",
+            str(project_path),
+            "SC01_SH01",
+            "--fake",
+            "--repo-root",
+            str(repo_root),
+        ]
+    )
+    no_cost_problem = json.loads(capsys.readouterr().err)
+    assert no_cost_exit == 3
+    assert no_cost_problem["type"] == "/errors/cost-confirmation-required"
+    assert no_cost_problem["review"]["shot_id"] == "SC01_SH01"
+
+    render_exit = run(
+        [
+            "--json",
+            "project",
+            "render-shot",
+            str(project_path),
+            "SC01_SH01",
+            "--fake",
+            "--confirm-cost",
+            "--repo-root",
+            str(repo_root),
+        ]
+    )
+    render_payload = json.loads(capsys.readouterr().out)
+    assert render_exit == 0
+    assert render_payload["status"] == "succeeded"
+
+    status_exit = run(
+        [
+            "--json",
+            "project",
+            "status",
+            str(project_path),
+            "--repo-root",
+            str(repo_root),
+        ]
+    )
+    status_payload = json.loads(capsys.readouterr().out)
+    assert status_exit == 0
+    assert status_payload["status"] == "ready_to_assemble"

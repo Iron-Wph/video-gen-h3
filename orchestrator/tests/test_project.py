@@ -7,17 +7,21 @@ from pathlib import Path
 import pytest
 import yaml
 
+from video_flow.adapters import FakeComfyAdapter
 from video_flow.errors import VideoFlowError
 from video_flow.project import (
     approve_asset,
     instantiate_template,
     load_project,
     materialize_shot,
+    next_shot,
+    project_status,
     project_summary,
     require_shot_keyframe_approval,
     save_template,
 )
 from video_flow.schema import load_script
+from video_flow.service import render_project_shot
 
 
 def _write_project(root: Path, *, project_id: str = "dance-project") -> Path:
@@ -81,6 +85,70 @@ def _write_project(root: Path, *, project_id: str = "dance-project") -> Path:
     }
     path = root / "project.yaml"
     path.write_text(yaml.safe_dump(project, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _write_two_shot_t2v_project(root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    project = {
+        "project_schema_version": 1,
+        "project_id": "two-shot-project",
+        "title": "Two shot paper boat",
+        "source_idea": "A paper boat crosses a puddle and reaches a drain.",
+        "target_duration_seconds": 10,
+        "ratio": "16:9",
+        "resolution": "768P",
+        "watermark": False,
+        "continuity": {"identity_locks": [], "rules": [], "state_ledger": []},
+        "assets": [],
+        "shots": [
+            {
+                "shot_id": "SC01_SH01",
+                "beat": "The boat enters the puddle.",
+                "story_function": "Establish the boat and direction of travel.",
+                "cut_duration_seconds": 5,
+                "generation_duration_seconds": 5,
+                "trim_in_seconds": 0,
+                "shot_size": "WS",
+                "camera_angle": "eye level",
+                "camera_behavior": "locked camera",
+                "primary_action": "The boat glides from left to right.",
+                "start_state": "Boat at frame left.",
+                "end_state": "Boat at frame right.",
+                "transition_to_next": "cut_on_action",
+                "has_legible_face": False,
+                "script_path": "shots/SC01_SH01/script.yaml",
+                "render": {
+                    "generation_mode": "text_to_video",
+                    "prompt": "Wide locked shot. A paper boat glides left to right.",
+                },
+            },
+            {
+                "shot_id": "SC01_SH02",
+                "beat": "The boat stops beside the drain.",
+                "story_function": "Resolve the journey on a clear resting image.",
+                "cut_duration_seconds": 5,
+                "generation_duration_seconds": 5,
+                "trim_in_seconds": 0,
+                "shot_size": "MS",
+                "camera_angle": "low angle",
+                "camera_behavior": "slow push in",
+                "primary_action": "The boat slows and stops beside the drain.",
+                "start_state": "Boat moving toward the drain.",
+                "end_state": "Boat rests beside the drain.",
+                "transition_to_next": "end",
+                "has_legible_face": False,
+                "script_path": "shots/SC01_SH02/script.yaml",
+                "render": {
+                    "generation_mode": "text_to_video",
+                    "prompt": "Medium low shot. The paper boat slows beside the drain.",
+                },
+            },
+        ],
+        "assembly": {"output_name": "paper-boat-cut.mp4", "fps": 24, "transition": "hard_cut"},
+    }
+    path = root / "project.yaml"
+    path.write_text(yaml.safe_dump(project, sort_keys=False), encoding="utf-8")
     return path
 
 
@@ -168,3 +236,108 @@ def test_project_rejects_mechanical_duration_mismatch(tmp_path):
 
     assert raised.value.error_type == "/errors/project-invalid"
     assert raised.value.extra == {"error_path": "$.target_duration_seconds"}
+
+
+async def test_project_advances_one_shot_at_a_time_with_fresh_cost_confirmation(tmp_path):
+    project_path = _write_two_shot_t2v_project(tmp_path / "creative")
+    repo_root = tmp_path / "repo"
+    adapter = FakeComfyAdapter()
+
+    initial = next_shot(project_path, repo_root=repo_root)
+    assert initial["candidate"]["shot_id"] == "SC01_SH01"
+    assert initial["candidate"]["status"] == "awaiting_approval"
+    assert initial["submits_workflow"] is False
+    assert adapter.submission_count == 0
+
+    first = await render_project_shot(
+        project_path,
+        "SC01_SH01",
+        adapter=adapter,
+        repo_root=repo_root,
+        confirm_cost=True,
+    )
+    after_first = next_shot(project_path, repo_root=repo_root)
+    assert first.status == "succeeded"
+    assert adapter.submission_count == 1
+    assert after_first["candidate"]["shot_id"] == "SC01_SH02"
+    assert after_first["candidate"]["status"] == "awaiting_approval"
+    assert adapter.submission_count == 1
+
+    with pytest.raises(VideoFlowError) as unconfirmed:
+        await render_project_shot(
+            project_path,
+            "SC01_SH02",
+            adapter=adapter,
+            repo_root=repo_root,
+            confirm_cost=False,
+        )
+    assert unconfirmed.value.error_type == "/errors/cost-confirmation-required"
+    assert adapter.submission_count == 1
+
+    second = await render_project_shot(
+        project_path,
+        "SC01_SH02",
+        adapter=adapter,
+        repo_root=repo_root,
+        confirm_cost=True,
+    )
+    final = project_status(project_path, repo_root=repo_root)
+    assert second.status == "succeeded"
+    assert adapter.submission_count == 2
+    assert final["status"] == "ready_to_assemble"
+    assert final["succeeded_shots"] == 2
+
+
+async def test_later_shot_cannot_render_before_prior_shot(tmp_path):
+    project_path = _write_two_shot_t2v_project(tmp_path / "creative")
+    adapter = FakeComfyAdapter()
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_project_shot(
+            project_path,
+            "SC01_SH02",
+            adapter=adapter,
+            repo_root=tmp_path / "repo",
+            confirm_cost=True,
+        )
+
+    assert raised.value.error_type == "/errors/shot-not-ready"
+    assert adapter.submission_count == 0
+
+
+async def test_face_shot_without_current_keyframe_approval_never_submits(tmp_path):
+    project_path = _write_project(tmp_path / "creative")
+    adapter = FakeComfyAdapter()
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_project_shot(
+            project_path,
+            "SC01_SH01",
+            adapter=adapter,
+            repo_root=tmp_path / "repo",
+            confirm_cost=True,
+        )
+
+    assert raised.value.error_type == "/errors/keyframe-approval-required"
+    assert adapter.submission_count == 0
+    assert not (tmp_path / "repo" / "projects" / "dance-project" / "runs").exists()
+
+
+async def test_render_shot_events_bind_cost_and_queue_to_one_shot(tmp_path):
+    project_path = _write_two_shot_t2v_project(tmp_path / "creative")
+    adapter = FakeComfyAdapter()
+
+    store = await render_project_shot(
+        project_path,
+        "SC01_SH01",
+        adapter=adapter,
+        repo_root=tmp_path / "repo",
+        confirm_cost=True,
+    )
+
+    events = {event.get("event"): event for event in store.as_dict()["events"]}
+    assert store.as_dict()["shot_id"] == "SC01_SH01"
+    assert events["EVT:shot_cost_approved"]["shot_id"] == "SC01_SH01"
+    assert events["EVT:shot_cost_approved"]["duration_seconds"] == 5
+    assert events["EVT:render_queued"]["shot_id"] == "SC01_SH01"
+    assert events["EVT:render_queued"]["prompt_id"] == store.as_dict()["prompt_id"]

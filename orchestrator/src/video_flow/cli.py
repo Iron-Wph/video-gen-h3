@@ -23,12 +23,14 @@ from .project import (
     instantiate_template,
     load_project,
     materialize_shot,
+    next_shot,
+    project_status,
     project_summary,
     save_template,
 )
 from .runtime import setup_runtime, start_runtime, stop_runtime
 from .schema import discover_repo_root, load_script
-from .service import recover_run, render_script, script_summary
+from .service import recover_run, render_project_shot, render_script, script_summary
 from .store import load_run_record
 
 RUN_WARNING_LIMIT = 100
@@ -114,6 +116,19 @@ def _parser() -> argparse.ArgumentParser:
     project_materialize = project_actions.add_parser("materialize")
     project_materialize.add_argument("project", type=Path)
     project_materialize.add_argument("shot_id")
+    project_next = project_actions.add_parser("next")
+    project_next.add_argument("project", type=Path)
+    project_next.add_argument("--repo-root", type=Path, default=discover_repo_root())
+    project_status_parser = project_actions.add_parser("status")
+    project_status_parser.add_argument("project", type=Path)
+    project_status_parser.add_argument("--repo-root", type=Path, default=discover_repo_root())
+    project_render = project_actions.add_parser("render-shot")
+    project_render.add_argument("project", type=Path)
+    project_render.add_argument("shot_id")
+    project_render.add_argument("--fake", action="store_true")
+    project_render.add_argument("--confirm-cost", action="store_true")
+    project_render.add_argument("--repo-root", type=Path, default=discover_repo_root())
+    project_render.add_argument("--comfy-url", default="http://127.0.0.1:8188")
 
     asset = subcommands.add_parser("asset", help="Record local asset approvals")
     asset_actions = asset.add_subparsers(dest="asset_action", required=True)
@@ -169,6 +184,49 @@ def run(argv: Sequence[str] | None = None) -> int:
                         "materialized": str(script_path),
                         "shot_id": args.shot_id,
                         **script_summary(script),
+                    },
+                    as_json=args.json,
+                )
+                return 0
+            if args.project_action == "next":
+                _emit(
+                    next_shot(args.project, repo_root=args.repo_root.resolve()),
+                    as_json=True,
+                )
+                return 0
+            if args.project_action == "status":
+                _emit(
+                    project_status(args.project, repo_root=args.repo_root.resolve()),
+                    as_json=True,
+                )
+                return 0
+            if args.project_action == "render-shot":
+                script_path = materialize_shot(args.project, args.shot_id)
+                review = {"shot_id": args.shot_id, **script_summary(load_script(script_path))}
+                warning = _storage_warning(args.repo_root.resolve())
+                if warning:
+                    print(f"warning: {warning}", file=sys.stderr)
+                if not args.json:
+                    _emit(review, as_json=False)
+                store = asyncio.run(
+                    render_project_shot(
+                        args.project,
+                        args.shot_id,
+                        adapter=(
+                            FakeComfyAdapter() if args.fake else _real_adapter(args.comfy_url)
+                        ),
+                        repo_root=args.repo_root.resolve(),
+                        confirm_cost=args.confirm_cost,
+                        enforce_paid_lock=not args.fake,
+                    )
+                )
+                _emit(
+                    {
+                        "review": review,
+                        "run_id": store.run_id,
+                        "status": store.status,
+                        "record": str(store.record_path),
+                        "artifact": store.as_dict()["artifact"],
                     },
                     as_json=args.json,
                 )

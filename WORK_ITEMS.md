@@ -61,7 +61,7 @@
 
 ## WI-010 — Beat/Pivot 长视频拆镜与逐镜头执行
 
-- 状态：进行中
+- 状态：已完成
 - 目标：Codex 根据创意/目标时长自主设计节拍与镜头，CLI 校验拆镜约束并以 `next/render-shot` 严格逐镜头推进。
 - 关联设计：`REQ-PROJECT-001/002`、`REQ-COST-001/002`；`ADR-008`、`ADR-009`。
 - 输入：目标时长、节拍、镜头功能、景别/角度/运动、动作、首尾状态、引用素材。
@@ -69,6 +69,13 @@
 - 依赖：WI-009；v0.4 设计批准。
 - 明确不做：固定每 15s 机械切块、H3 多镜头 timestamp prompt、batch render、自动推进或自动重试。
 - 验收条件：每镜头 5–15s、一个主要动作/一个 camera behavior；cut 总时长误差≤1s；SH01 成功后 SH02 无新确认时创建请求 0。
+- 完成证据（2026-08-21）：
+  - `project next` 只返回按剧本顺序的首个未成功候选、完整 prompt/模式/时长/分辨率和 `submits_workflow=false`；不会创建 ComfyUI 或 H3 请求。
+  - `project status` 从本地 run JSON 汇总逐镜头 `awaiting_approval/queued/running/timed_out/failed/succeeded`，全部成功后进入 `ready_to_assemble`。
+  - `project render-shot` 严格接受一个 `shot_id`；后镜头只有在所有前镜头成功后才解锁，已有 queued/running/timed_out 时阻止任何新付费提交，失败后也不会自动重试或推进。
+  - 有脸镜头在当前关键帧哈希未批准时不创建 run 且 fake submission 为 0；SH01 成功后查询 SH02 仍为 0 次新增提交，SH02 未带新 `--confirm-cost` 时同样为 0。
+  - 每次确认写入绑定 `run_id/project_id/shot_id` 的 `EVT:shot_cost_approved`；真正排队后写入同一镜头的 `EVT:render_queued` 与 prompt_id。
+  - 完整本地测试 `69 passed`；ruff lint、修改文件 format 与 `git diff --check` 全绿；真实 H3 创建请求 0。
 
 ## WI-011 — PyAV 本地成片与可重建清单
 
