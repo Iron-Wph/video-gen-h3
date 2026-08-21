@@ -6,6 +6,7 @@ import pytest
 from aiohttp import web
 
 from video_flow.adapters import REQUIRED_NODES, AiohttpComfyAdapter
+from video_flow.errors import VideoFlowError
 from video_flow.models import JobStatus
 from video_flow.service import render_script
 
@@ -30,6 +31,7 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
     counters = {"prompt": 0, "history": 0, "view": 0}
     prompt_id = "local-prompt-1"
     never_completes = False
+    transient_history = False
 
     async def object_info(_request: web.Request) -> web.Response:
         required_inputs = {
@@ -68,13 +70,16 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
         return ws
 
     async def prompt(request: web.Request) -> web.Response:
-        nonlocal never_completes
+        nonlocal never_completes, transient_history
         counters["prompt"] += 1
         payload = await request.json()
         assert payload["client_id"]
         assert payload["prompt"]
         never_completes = any(
             node.get("class_type") == "NeverCompletes" for node in payload["prompt"].values()
+        )
+        transient_history = any(
+            node.get("class_type") == "TransientHistory" for node in payload["prompt"].values()
         )
         return web.json_response({"prompt_id": prompt_id, "number": 1, "node_errors": {}})
 
@@ -83,6 +88,8 @@ async def fake_comfy() -> AsyncIterator[tuple[str, dict[str, int]]]:
         assert request.match_info["prompt_id"] == prompt_id
         if never_completes:
             return web.json_response({})
+        if transient_history and counters["history"] == 1:
+            return web.json_response({"error": "temporary"}, status=503)
         return web.json_response(
             {
                 prompt_id: {
@@ -168,7 +175,7 @@ async def test_real_adapter_path_writes_one_atomic_artifact(
     record = store.as_dict()
     artifact = store.run_dir / valid_script_data["output_name"]
     assert record["status"] == "succeeded"
-    assert [event["status"] for event in record["events"]] == [
+    assert [event["status"] for event in record["events"] if "status" in event] == [
         "prepared",
         "queued",
         "running",
@@ -201,6 +208,22 @@ async def test_timeout_keeps_prompt_id_and_does_not_resubmit(fake_comfy):
     assert counters["view"] == 0
 
 
+async def test_transient_history_failure_retries_get_without_resubmit(fake_comfy):
+    base_url, counters = fake_comfy
+    adapter = AiohttpComfyAdapter(base_url, render_timeout=1, poll_interval=0.01)
+
+    events = [
+        event
+        async for event in adapter.render(
+            {"1": {"class_type": "TransientHistory", "inputs": {}}},
+            "local-history-retry",
+        )
+    ]
+
+    assert events[-1].status is JobStatus.SUCCEEDED
+    assert counters == {"prompt": 1, "history": 2, "view": 1}
+
+
 @pytest.mark.parametrize(
     "base_url",
     [
@@ -225,3 +248,11 @@ def test_contract_probe_treats_missing_required_input_as_incompatible():
     available = AiohttpComfyAdapter._compatible_nodes(object_info)
 
     assert "MiniMaxH3KeyNode" not in available
+
+
+async def test_probe_connection_failure_uses_comfy_unreachable_problem():
+    with pytest.raises(VideoFlowError) as raised:
+        await AiohttpComfyAdapter("http://127.0.0.1:1").probe()
+
+    assert raised.value.error_type == "/errors/comfy-unreachable"
+    assert raised.value.exit_code == 10

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from video_flow.cli import run
+from video_flow.cli import _storage_warning, run
 
 
 def test_validate_command_returns_zero(valid_script_data, write_script, capsys):
@@ -58,3 +58,15 @@ def test_probe_rejects_non_loopback_endpoint_without_network(capsys):
     problem = json.loads(capsys.readouterr().err)
     assert exit_code == 10
     assert problem["type"] == "/errors/endpoint-not-approved"
+
+
+def test_storage_warning_after_run_count_threshold(tmp_path):
+    for index in range(3):
+        run_dir = tmp_path / "projects" / "demo" / "runs" / str(index)
+        run_dir.mkdir(parents=True)
+        (run_dir / "run.json").write_text("{}", encoding="utf-8")
+
+    warning = _storage_warning(tmp_path, run_limit=2)
+
+    assert warning is not None
+    assert "runs=3" in warning

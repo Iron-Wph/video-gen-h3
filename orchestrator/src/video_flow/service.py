@@ -49,6 +49,7 @@ async def render_script(
             store.transition(JobStatus.FAILED, error={"type": "/errors/node-incompatible"})
             raise node_incompatible(detail)
         if not probe.configured:
+            store.record_event("EVT:secret_guard_failed", reason="credential_missing")
             store.transition(JobStatus.FAILED, error={"type": "/errors/secret-missing"})
             raise VideoFlowError(
                 "/errors/secret-missing",
@@ -57,6 +58,7 @@ async def render_script(
                 4,
             )
         if probe.base_url_origin not in APPROVED_H3_ORIGINS:
+            store.record_event("EVT:secret_guard_failed", reason="endpoint_not_approved")
             store.transition(
                 JobStatus.FAILED,
                 error={"type": "/errors/endpoint-not-approved"},
@@ -67,6 +69,10 @@ async def render_script(
                 "The configured service origin is not approved for paid submission.",
                 5,
             )
+        store.record_event(
+            "EVT:secret_guard_passed",
+            base_url_origin=probe.base_url_origin,
+        )
         if not confirm_cost:
             raise cost_confirmation_required()
 

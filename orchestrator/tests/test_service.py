@@ -56,12 +56,17 @@ async def test_fake_render_writes_video_and_sanitized_record(
     assert record["script_sha256"]
     assert "prompt" not in record
     assert marker not in record_text
-    assert [event["status"] for event in record["events"]] == [
+    assert [event["status"] for event in record["events"] if "status" in event] == [
         "prepared",
         "queued",
         "running",
         "succeeded",
     ]
+    assert {event.get("event") for event in record["events"]} >= {
+        "EVT:script_validated",
+        "EVT:secret_guard_passed",
+        "EVT:render_succeeded",
+    }
 
 
 class UnapprovedOriginAdapter(FakeComfyAdapter):

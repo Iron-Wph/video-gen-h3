@@ -19,6 +19,13 @@ _ALLOWED_TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
     JobStatus.TIMED_OUT: frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED}),
 }
 
+_STATUS_EVENTS = {
+    JobStatus.PREPARED: "EVT:script_validated",
+    JobStatus.SUCCEEDED: "EVT:render_succeeded",
+    JobStatus.FAILED: "EVT:render_failed",
+    JobStatus.TIMED_OUT: "EVT:render_failed",
+}
+
 
 def _utc_now() -> str:
     return datetime.now(UTC).isoformat()
@@ -54,7 +61,13 @@ class RunStore:
             "prompt_id": None,
             "error": None,
             "artifact": None,
-            "events": [{"status": JobStatus.PREPARED, "at": now}],
+            "events": [
+                {
+                    "status": JobStatus.PREPARED,
+                    "event": _STATUS_EVENTS[JobStatus.PREPARED],
+                    "at": now,
+                }
+            ],
             "created_at": now,
             "updated_at": now,
         }
@@ -95,7 +108,16 @@ class RunStore:
             self._record["error"] = error
         if artifact:
             self._record["artifact"] = artifact
-        self._record["events"].append({"status": target, "at": now})
+        event = {"status": target, "at": now}
+        if target in _STATUS_EVENTS:
+            event["event"] = _STATUS_EVENTS[target]
+        self._record["events"].append(event)
+        self._write()
+
+    def record_event(self, event_name: str, **metadata: object) -> None:
+        now = _utc_now()
+        self._record["events"].append({"event": event_name, "at": now, **metadata})
+        self._record["updated_at"] = now
         self._write()
 
     def write_video(self, filename: str, video_bytes: bytes) -> dict[str, Any]:

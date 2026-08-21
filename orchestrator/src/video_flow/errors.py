@@ -94,3 +94,12 @@ def output_missing(detail: str) -> VideoFlowError:
         detail,
         22,
     )
+
+
+def comfy_unreachable() -> VideoFlowError:
+    return VideoFlowError(
+        "/errors/comfy-unreachable",
+        "Local ComfyUI is unreachable",
+        "The loopback ComfyUI connection failed; no automatic resubmission occurred.",
+        10,
+    )

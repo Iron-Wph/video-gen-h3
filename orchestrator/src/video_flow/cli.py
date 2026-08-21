@@ -18,6 +18,28 @@ from .schema import discover_repo_root, load_script
 from .service import recover_run, render_script, script_summary
 from .store import load_run_record
 
+RUN_WARNING_LIMIT = 100
+BYTE_WARNING_LIMIT = 10 * 1024**3
+
+
+def _storage_warning(
+    repo_root: Path,
+    *,
+    run_limit: int = RUN_WARNING_LIMIT,
+    byte_limit: int = BYTE_WARNING_LIMIT,
+) -> str | None:
+    projects = repo_root / "projects"
+    if not projects.exists():
+        return None
+    run_records = list(projects.glob("*/runs/*/run.json"))
+    total_bytes = sum(path.stat().st_size for path in projects.rglob("*") if path.is_file())
+    if len(run_records) > run_limit or total_bytes > byte_limit:
+        return (
+            "Local video data is above the maintenance threshold: "
+            f"runs={len(run_records)}, bytes={total_bytes}. Archive old runs before continuing."
+        )
+    return None
+
 
 def _real_adapter(base_url: str) -> AiohttpComfyAdapter:
     try:
@@ -145,6 +167,9 @@ def run(argv: Sequence[str] | None = None) -> int:
         if args.command == "render":
             script = load_script(args.script)
             review = script_summary(script)
+            warning = _storage_warning(args.repo_root.resolve())
+            if warning:
+                print(f"warning: {warning}", file=sys.stderr)
             if not args.json:
                 _emit(review, as_json=False)
             store = asyncio.run(
