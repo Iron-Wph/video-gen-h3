@@ -4,7 +4,7 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 状态 | 评审中（v0.4 多镜头制作扩展；v0.3 已批准基线继续有效） |
+| 状态 | 已批准（v0.4 多镜头制作扩展） |
 | 项目画像 | 个人工具（单人使用与维护，无对外用户、无值守运营） |
 | Owner | Wph |
 | 评审人 | Wph |
@@ -19,6 +19,7 @@
 | 2026-08-21 | v0.2 | 用户批准详细设计、`ADR-004` 及交付面项目级临时规范 | Wph / Codex |
 | 2026-08-21 | v0.3 | 用户批准“脚本→角色图→分镜图→视频”顺序，并放行首帧图生视频与多参考图片生视频的无费用实现 | Wph / Codex |
 | 2026-08-21 | v0.4-draft | 提议本地参考视频/音频、可复用项目模板、按叙事转折拆镜、逐镜头付费批准与本地硬切拼接 | Codex |
+| 2026-08-21 | v0.4 | 用户批准 v0.4 完整设计；该批准只放行生产实现，不授权任何付费 H3 请求 | Wph / Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -603,7 +604,7 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   - Decision：本地图片先通过 `API-REF-001` 进入 ComfyUI input，再由 `LoadImage` 连到 Tensor I2V/R2V 节点；节点上传到 MiniMax `/v1/files/upload` 并把 `mm_file://{file_id}` 作为带 role 的 content 项提交。schema v1 文生视频保持兼容，v2 承载图片模式。
   - Alternatives：URL 节点+data URI（被否：历史膨胀和隐私复制）；公开 URL（被否：需要额外托管）；只在 prompt 写“参考图”（被否：没有机器证据且 API 未收到图片）。
   - Consequences：适配器新增一次无费用的本地图片上传；真实付费前必须对 `API-REF-001` 和模式对应节点做探测。
-- **`ADR-007` 多镜头项目与单镜头付费脚本分层** — Status: Proposed
+- **`ADR-007` 多镜头项目与单镜头付费脚本分层** — Status: Accepted
   - Context：长视频需要共享连续性和顺序，但现有一份脚本=一次付费任务的安全边界已经验证。
   - Decision：新增 `project.yaml` 聚合镜头计划；每个 shot 单独物化现有形态的 `script.yaml` 并进入原 render seam，不提供 batch render。
   - Alternatives：把 shots 直接塞进现有脚本并一次循环提交（被否：扩大误付费半径）；只用 Markdown 分镜（被否：不能机械校验/拼接）。
@@ -613,22 +614,22 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   - Decision：`--confirm-cost` 只对命令中唯一 shot_id 的当前一次提交有效，不写入项目/模板；终态后下一镜头重新等待确认。
   - Alternatives：批准整个项目或场景（被否：用户明确拒绝）；保存 `approved=true`（被否：旧文件可静默授权未来请求）。
   - Consequences：交互次数增加，但意外费用上限降为一个镜头。
-- **`ADR-009` 按叙事 pivot 与运动预算拆镜** — Status: Proposed
+- **`ADR-009` 按叙事 pivot 与运动预算拆镜** — Status: Accepted
   - Context：H3 单次上限 15s，但机械每 15s 切块会在动作中间断裂，并把多动作/多机位塞入一次生成。
   - Decision：Codex 先写 beat sheet，再在承诺点、动作结果或场景/人物变化处分镜；每镜头一个主要动作、一个摄影机行为，脸部/手部镜头优先 3–5s 成片并使用 5–15s 生成素材，环境镜头可更长。
   - Alternatives：固定 15s 分块（被否：不尊重剪辑动机）；使用 H3 一条 prompt 内写多个时间段（被否：当前 MiniMax/H3 节点未暴露可靠多镜头时间轴控制）。
   - Consequences：30s 可能远多于 2 个请求；项目计划必须明确镜头数与成本风险，且每镜头分别批准。
-- **`ADR-010` 视频/音频用隔离复制进入 ComfyUI input** — Status: Proposed
+- **`ADR-010` 视频/音频用隔离复制进入 ComfyUI input** — Status: Accepted
   - Context：固定 ComfyUI 的 `LoadVideo`/`LoadAudio` 从 input 目录读取，而 `/upload/image` 只承诺图片接口；公开 URL 或 data URI 会扩大隐私/历史体积。
   - Decision：本地预检后复制到 run 隔离目录，以 `LoadVideo.file`/`LoadAudio.audio` 连线；复制后复核哈希，终态清理。
   - Alternatives：复用 `/upload/image`（被否：未承诺通用媒体）；公开 URL（被否：额外托管）；data URI（被否：prompt/history 膨胀）。
   - Consequences：只支持项目自带运行时目录，远程 ComfyUI 继续是非目标。
-- **`ADR-011` 模板采用安全快照而非代码式字符串模板** — Status: Proposed
+- **`ADR-011` 模板采用安全快照而非代码式字符串模板** — Status: Accepted
   - Context：用户要复用已验证工作流，但任意占位符求值会引入路径逃逸、凭证复制和难以预测的脚本变形。
   - Decision：模板保存项目定义与 allowlist 素材；实例化只重写 project_id/title/source_idea，并重置批准与运行。
   - Alternatives：Jinja/Python 表达式模板（被否：执行面过大）；复制整个项目目录（被否：携带运行和批准）。
   - Consequences：首版参数化能力有限，但结果可校验且行为直观。
-- **`ADR-012` PyAV 本地硬切拼接** — Status: Proposed
+- **`ADR-012` PyAV 本地硬切拼接** — Status: Accepted
   - Context：需要不调用 H3 的本地成片，系统未锁定外部 ffmpeg 可执行文件。
   - Decision：在 orchestrator 锁定 PyAV，流式解码、统一 24fps/项目画幅与 H.264/AAC，v0.4 只做硬切；缺音轨补静音。
   - Alternatives：依赖 Homebrew ffmpeg（被否：增加机器外依赖）；使用 ComfyUI 拼接图（被否：把本地后期与生成队列耦合）；直接 remux concat（被否：源编码/时间基不一定一致）。
@@ -812,7 +813,7 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 
 | 检查项 | 当前 | 放行证据 |
 | --- | --- | --- |
-| v0.4 设计与 ADR-007–ADR-012 | 待用户批准 | 本文状态改为“已批准 v0.4”并记录批准日期 |
+| v0.4 设计与 ADR-007–ADR-012 | 过 | 本文状态为“已批准 v0.4”，变更记录含 2026-08-21 用户批准 |
 | schema/project/媒体/模板/拼接测试 | 待实现 | pytest、ruff、format、design check 全绿 |
 | 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 待实现 | LoadVideo/LoadAudio 连线、`mm_file://` content 快照；H3 创建请求 0 |
 | 逐镜头费用隔离 | 待实现 | SH01 成功后 SH02 无新确认时 queue/create 均为 0 |
@@ -868,7 +869,7 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 | 隐私风险 | 参考图片会上传给 metaso/MiniMax；付费门必须展示相对路径、SHA-256 前缀、用途和顺序，用户批准即表示确认有权上传 | Wph | 每次含引用素材的付费提交前 |
 | 已核对边界 | 上游 R2V 支持最多 3 个参考视频和 3 段音频、各自总时长 15s；v0.4 将按 `REQ-MEDIA-*` 实现，设计批准前仍不得声称 CLI 已支持 | Wph/Codex | M6 |
 | 安全风险 | `.env` 是明文本地密钥；macOS Keychain 加固未纳入 MVP | Wph | 首个成功冒烟后评估 |
-| 待批准 | `ADR-007`–`ADR-012`、新增契约和 M6–M10 尚未获得用户设计批准，不能开始生产实现 | Wph | 本设计评审结束 |
+| 已解决 | `ADR-007`–`ADR-012`、新增契约和 M6–M10 已于 2026-08-21 获用户设计批准；付费请求仍需逐镜头另行批准 | Wph | 已拍板 |
 | 成本风险 | 30s 视频不等于固定 2 次请求；按动作/景别拆镜后可能需要更多 5–15s 生成及重做 | Wph/Codex | 计划阶段展示镜头数；每镜头再批准 |
 | 连续性风险 | 上一镜头尾帧直接作为下一镜头首帧会继承漂移 | Wph/Codex | 先做 QC；只有干净尾帧才提取为候选关键帧，并再次批准 |
 | 隐私风险 | 参考视频/音频会由节点上传给 metaso/MiniMax | Wph | 每镜头付费门展示媒体路径、哈希前缀、类型、时长、顺序和用途 |
