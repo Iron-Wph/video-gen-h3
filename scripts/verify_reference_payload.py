@@ -30,18 +30,39 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
     torch = importlib.import_module("torch")
 
     payloads: list[dict[str, Any]] = []
-    upload_index = 0
+    uploads: list[dict[str, Any]] = []
+    upload_counts = {"image": 0, "video": 0, "audio": 0}
 
-    async def fake_upload_image(_key: object, _image: object) -> str:
-        nonlocal upload_index
-        upload_index += 1
-        return f"mm_file://verified-image-{upload_index}"
-
-    async def fake_upload_video(_key: object, _video: object) -> str:
-        return "mm_file://verified-video-1"
-
-    async def fake_upload_audio(_key: object, _audio: object) -> str:
-        return "mm_file://verified-audio-1"
+    async def capture_upload(
+        _key: object,
+        data: object,
+        filename: str,
+        purpose: str = "video_generation_input",
+    ) -> str:
+        data.seek(0)
+        body = data.read()
+        suffix = Path(filename).suffix.lower()
+        if suffix == ".mp4":
+            kind = "video"
+        elif suffix == ".mp3":
+            kind = "audio"
+        else:
+            kind = "image"
+        upload_counts[kind] += 1
+        uploads.append(
+            {
+                "kind": kind,
+                "filename": filename,
+                "purpose": purpose,
+                "size_bytes": len(body),
+                "header_hex": body[:12].hex(),
+            }
+        )
+        if not body:
+            raise AssertionError(
+                f"The real {kind} conversion produced no upload bytes."
+            )
+        return f"mm_file://verified-{kind}-{upload_counts[kind]}"
 
     async def fake_post_json(_key: object, path: str, payload: dict[str, Any]) -> dict:
         payloads.append({"path": path, "payload": payload})
@@ -66,9 +87,7 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
             watermark,
         )
 
-    nodes._upload_image = fake_upload_image
-    nodes._upload_video = fake_upload_video
-    nodes._upload_audio = fake_upload_audio
+    nodes.upload_file = capture_upload
     nodes.run_task = capture_run_task
     api_client._post_json = fake_post_json
 
@@ -76,6 +95,9 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
     image = torch.zeros((1, 720, 1280, 3), dtype=torch.float32)
 
     class FakeVideo:
+        def __init__(self) -> None:
+            self.save_calls: list[dict[str, str]] = []
+
         @staticmethod
         def get_frame_rate() -> float:
             return 24.0
@@ -84,7 +106,12 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         def get_duration() -> float:
             return 3.0
 
+        def save_to(self, output: object, *, format: object, codec: object) -> None:
+            self.save_calls.append({"format": str(format), "codec": str(codec)})
+            output.write(b"\x00\x00\x00\x18ftypmp42verified-video-upload")
+
     audio = {"waveform": torch.zeros((1, 1, 48_000)), "sample_rate": 16_000}
+    video = FakeVideo()
 
     await nodes.MiniMaxH3FirstLastFrameNode.execute(
         key,
@@ -113,7 +140,7 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         5,
         42,
         False,
-        reference_videos={"video_0": FakeVideo()},
+        reference_videos={"video_0": video},
         reference_audios={"audio_0": audio},
     )
 
@@ -154,6 +181,15 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         "role": "reference_audio",
     }:
         raise AssertionError(f"Reference audio payload mismatch: {media_content[2]}")
+    if len(video.save_calls) != 1:
+        raise AssertionError(
+            f"Expected the real video upload path to call save_to once: {video.save_calls}"
+        )
+    uploaded_kinds = [item["kind"] for item in uploads]
+    if uploaded_kinds != ["image", "image", "image", "video", "audio"]:
+        raise AssertionError(
+            f"Unexpected real conversion/upload order: {uploaded_kinds}"
+        )
 
     return {
         "network_requests": 0,
@@ -162,6 +198,8 @@ async def verify(repo_root: Path, comfy_root: Path) -> dict[str, Any]:
         "reference_images": reference_items,
         "reference_video": media_content[1],
         "reference_audio": media_content[2],
+        "uploads": uploads,
+        "video_save_calls": video.save_calls,
     }
 
 

@@ -44,3 +44,12 @@ def test_installed_h3_nodes_emit_reference_roles_without_network():
     assert evidence["reference_video"]["role"] == "reference_video"
     assert evidence["reference_audio"]["audio_url"]["url"].startswith("mm_file://")
     assert evidence["reference_audio"]["role"] == "reference_audio"
+    assert [item["kind"] for item in evidence["uploads"]] == [
+        "image",
+        "image",
+        "image",
+        "video",
+        "audio",
+    ]
+    assert all(item["size_bytes"] > 0 for item in evidence["uploads"])
+    assert len(evidence["video_save_calls"]) == 1

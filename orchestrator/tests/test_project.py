@@ -21,7 +21,7 @@ from video_flow.project import (
     save_template,
 )
 from video_flow.schema import load_script
-from video_flow.service import render_project_shot
+from video_flow.service import render_project_shot, render_script
 
 
 def _write_project(root: Path, *, project_id: str = "dance-project") -> Path:
@@ -60,6 +60,7 @@ def _write_project(root: Path, *, project_id: str = "dance-project") -> Path:
             {
                 "shot_id": "SC01_SH01",
                 "beat": "The dance begins and lands on a held pose.",
+                "pivot": "Both front paws rise and the dance resolves into a held pose.",
                 "story_function": "Introduce the cat and complete one readable dance beat.",
                 "cut_duration_seconds": 5,
                 "generation_duration_seconds": 5,
@@ -105,6 +106,7 @@ def _write_two_shot_t2v_project(root: Path) -> Path:
             {
                 "shot_id": "SC01_SH01",
                 "beat": "The boat enters the puddle.",
+                "pivot": "The boat reaches frame right, motivating the cut.",
                 "story_function": "Establish the boat and direction of travel.",
                 "cut_duration_seconds": 5,
                 "generation_duration_seconds": 5,
@@ -126,6 +128,7 @@ def _write_two_shot_t2v_project(root: Path) -> Path:
             {
                 "shot_id": "SC01_SH02",
                 "beat": "The boat stops beside the drain.",
+                "pivot": "The boat becomes still beside the drain and ends the journey.",
                 "story_function": "Resolve the journey on a clear resting image.",
                 "cut_duration_seconds": 5,
                 "generation_duration_seconds": 5,
@@ -169,6 +172,7 @@ def test_materialized_shot_is_self_contained_and_schema_valid(tmp_path):
     script = load_script(script_path)
 
     assert script.generation_mode == "first_last_frame"
+    assert script.project_shot_id == "SC01_SH01"
     assert script.inputs.first_frame is not None
     assert script.inputs.first_frame.path == "assets/cat-keyframe.png"
     assert (script_path.parent / script.inputs.first_frame.path).is_file()
@@ -236,6 +240,44 @@ def test_project_rejects_mechanical_duration_mismatch(tmp_path):
 
     assert raised.value.error_type == "/errors/project-invalid"
     assert raised.value.extra == {"error_path": "$.target_duration_seconds"}
+
+
+def test_project_requires_a_declared_pivot_for_every_shot(tmp_path):
+    project_path = _write_project(tmp_path)
+    raw = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    del raw["shots"][0]["pivot"]
+    project_path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+    with pytest.raises(VideoFlowError) as raised:
+        load_project(project_path)
+
+    assert raised.value.error_type == "/errors/project-invalid"
+    assert raised.value.extra == {"error_path": "$['shots'][0]"}
+
+
+def test_face_first_last_frame_keyframe_must_be_the_first_frame(tmp_path):
+    project_path = _write_project(tmp_path)
+    last_frame = tmp_path / "assets" / "cat-last.png"
+    last_frame.write_bytes(b"different-last-frame")
+    raw = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    raw["assets"].append(
+        {
+            "asset_id": "cat-last",
+            "kind": "image",
+            "path": "assets/cat-last.png",
+            "sha256": hashlib.sha256(last_frame.read_bytes()).hexdigest(),
+            "purpose": "composition",
+        }
+    )
+    raw["shots"][0]["keyframe_asset_id"] = "cat-last"
+    raw["shots"][0]["render"]["last_frame_asset_id"] = "cat-last"
+    project_path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+    with pytest.raises(VideoFlowError) as raised:
+        load_project(project_path)
+
+    assert raised.value.error_type == "/errors/project-invalid"
+    assert raised.value.extra == {"error_path": "$.shots[0].keyframe_asset_id"}
 
 
 async def test_project_advances_one_shot_at_a_time_with_fresh_cost_confirmation(tmp_path):
@@ -321,6 +363,25 @@ async def test_face_shot_without_current_keyframe_approval_never_submits(tmp_pat
     assert raised.value.error_type == "/errors/keyframe-approval-required"
     assert adapter.submission_count == 0
     assert not (tmp_path / "repo" / "projects" / "dance-project" / "runs").exists()
+
+
+async def test_materialized_project_script_cannot_bypass_project_render_gate(tmp_path):
+    project_path = _write_project(tmp_path / "creative")
+    script_path = materialize_shot(project_path, "SC01_SH01")
+    adapter = FakeComfyAdapter()
+    repo_root = tmp_path / "repo"
+
+    with pytest.raises(VideoFlowError) as raised:
+        await render_script(
+            script_path,
+            adapter=adapter,
+            repo_root=repo_root,
+            confirm_cost=True,
+        )
+
+    assert raised.value.error_type == "/errors/shot-not-ready"
+    assert adapter.submission_count == 0
+    assert not (repo_root / "projects" / "dance-project" / "runs").exists()
 
 
 async def test_render_shot_events_bind_cost_and_queue_to_one_shot(tmp_path):

@@ -24,6 +24,7 @@ def _write_t2v_project(tmp_path):
             {
                 "shot_id": "SC01_SH01",
                 "beat": "The boat crosses.",
+                "pivot": "The boat reaches the opposite edge and the movement resolves.",
                 "story_function": "Establish and complete the movement.",
                 "cut_duration_seconds": 5,
                 "generation_duration_seconds": 5,

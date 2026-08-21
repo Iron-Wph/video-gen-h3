@@ -75,6 +75,7 @@ def project_summary(project: dict[str, Any]) -> dict[str, Any]:
             {
                 "shot_id": shot["shot_id"],
                 "beat": shot["beat"],
+                "pivot": shot["pivot"],
                 "story_function": shot["story_function"],
                 "cut_duration_seconds": shot["cut_duration_seconds"],
                 "generation_duration_seconds": shot["generation_duration_seconds"],
@@ -392,6 +393,12 @@ def _validate_render_roles(
                 "and an optional image last frame.",
                 error_path=f"$.shots[{index}].render",
             )
+        if shot["has_legible_face"] and shot.get("keyframe_asset_id") != first:
+            raise project_invalid(
+                "A face-visible first_last_frame shot must approve its first frame "
+                "as the keyframe.",
+                error_path=f"$.shots[{index}].keyframe_asset_id",
+            )
     else:
         images = render.get("reference_image_asset_ids", [])
         videos = render.get("reference_video_asset_ids", [])
@@ -425,6 +432,7 @@ def _shot_script_mapping(
         if any(item["kind"] in {"video", "audio"} for item in assets.values())
         else 2,
         "project_id": project["project_id"],
+        "project_shot_id": shot["shot_id"],
         "title": f"{project['title']} — {shot['shot_id']}"[:120],
         "source_idea": project["source_idea"],
         "prompt": render["prompt"],
@@ -567,6 +575,7 @@ def _shot_status(
         "shot_id": shot["shot_id"],
         "status": status,
         "beat": shot["beat"],
+        "pivot": shot["pivot"],
         "story_function": shot["story_function"],
         "prompt": shot["render"]["prompt"],
         "generation_mode": shot["render"]["generation_mode"],

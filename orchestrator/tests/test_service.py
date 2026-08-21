@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from dataclasses import replace
 
 import pytest
 
@@ -79,6 +80,22 @@ async def test_fake_render_writes_video_and_sanitized_record(
     assert events["EVT:render_succeeded"]["duration_seconds"] == 5
     assert events["EVT:render_succeeded"]["resolution"] == "768P"
     assert events["EVT:render_succeeded"]["elapsed_seconds"] >= 0
+
+
+def test_project_shot_binding_changes_the_audit_hash(tmp_path, valid_script_data, write_script):
+    standalone_script = load_script(write_script(valid_script_data))
+    project_script = replace(standalone_script, project_shot_id="SC01_SH01")
+
+    standalone = RunStore(tmp_path / "standalone", standalone_script)
+    project_bound = RunStore(
+        tmp_path / "project-bound",
+        project_script,
+        shot_id="SC01_SH01",
+    )
+
+    assert standalone.as_dict()["script_sha256"] != project_bound.as_dict()["script_sha256"]
+    assert "project_shot_id" not in standalone.as_dict()["spec"]
+    assert project_bound.as_dict()["spec"]["project_shot_id"] == "SC01_SH01"
 
 
 async def test_reference_images_are_uploaded_and_wired_before_submission(
@@ -222,6 +239,11 @@ class TimeoutAdapter(FakeComfyAdapter):
         yield RenderEvent(JobStatus.TIMED_OUT, prompt_id="timeout-prompt")
 
 
+class FailedRecoveryAdapter(FakeComfyAdapter):
+    async def recover(self, prompt_id):
+        return RenderEvent(JobStatus.FAILED, prompt_id=prompt_id)
+
+
 async def test_unapproved_h3_origin_stops_before_submission(
     tmp_path, valid_script_data, write_script
 ):
@@ -339,6 +361,11 @@ async def test_status_recovery_advances_timed_out_run_without_resubmit(
     store.transition(JobStatus.QUEUED, prompt_id="recover-prompt")
     store.transition(JobStatus.RUNNING, prompt_id="recover-prompt")
     store.transition(JobStatus.TIMED_OUT, prompt_id="recover-prompt")
+    staged_dir = (
+        tmp_path / ".runtime" / "ComfyUI" / "input" / "video_flow" / "test-project" / store.run_id
+    )
+    staged_dir.mkdir(parents=True)
+    (staged_dir / "reference.mp4").write_bytes(b"preserved-until-recovery")
     adapter = FakeComfyAdapter()
 
     recovered = await recover_run(store.record_path, adapter=adapter)
@@ -347,3 +374,22 @@ async def test_status_recovery_advances_timed_out_run_without_resubmit(
     assert recovered.as_dict()["prompt_id"] == "recover-prompt"
     assert recovered.as_dict()["artifact"]["size_bytes"] > 0
     assert adapter.submission_count == 0
+    assert not staged_dir.exists()
+
+
+async def test_failed_recovery_cleans_preserved_staging(tmp_path, valid_script_data, write_script):
+    script = load_script(write_script(valid_script_data))
+    store = RunStore(tmp_path, script)
+    store.transition(JobStatus.QUEUED, prompt_id="failed-recovery")
+    store.transition(JobStatus.RUNNING, prompt_id="failed-recovery")
+    store.transition(JobStatus.TIMED_OUT, prompt_id="failed-recovery")
+    staged_dir = (
+        tmp_path / ".runtime" / "ComfyUI" / "input" / "video_flow" / "test-project" / store.run_id
+    )
+    staged_dir.mkdir(parents=True)
+    (staged_dir / "reference.mp4").write_bytes(b"preserved-until-recovery")
+
+    recovered = await recover_run(store.record_path, adapter=FailedRecoveryAdapter())
+
+    assert recovered.status is JobStatus.FAILED
+    assert not staged_dir.exists()

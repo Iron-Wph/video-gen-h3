@@ -47,6 +47,7 @@ class VideoScript:
     resolution: str
     watermark: bool
     output_name: str
+    project_shot_id: str | None = None
     generation_mode: GenerationMode = GenerationMode.TEXT_TO_VIDEO
     inputs: VideoInputs = VideoInputs()
 
@@ -101,6 +102,8 @@ class VideoScript:
             "output_name": self.output_name,
             "generation_mode": self.generation_mode,
         }
+        if self.project_shot_id is not None:
+            spec["project_shot_id"] = self.project_shot_id
         if self.image_assets():
             spec["reference_images"] = [
                 {

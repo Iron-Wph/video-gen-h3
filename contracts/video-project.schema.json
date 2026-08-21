@@ -88,6 +88,7 @@
       "required": [
         "shot_id",
         "beat",
+        "pivot",
         "story_function",
         "cut_duration_seconds",
         "generation_duration_seconds",
@@ -106,6 +107,7 @@
       "properties": {
         "shot_id": {"type": "string", "pattern": "^SC[0-9]{2}_SH[0-9]{2}[a-z]?$"},
         "beat": {"type": "string", "minLength": 1, "maxLength": 240},
+        "pivot": {"type": "string", "minLength": 1, "maxLength": 240},
         "story_function": {"type": "string", "minLength": 1, "maxLength": 240},
         "cut_duration_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 15},
         "generation_duration_seconds": {"type": "integer", "minimum": 5, "maximum": 15},

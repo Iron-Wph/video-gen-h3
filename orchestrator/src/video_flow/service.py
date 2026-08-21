@@ -13,9 +13,10 @@ from .errors import (
     output_missing,
     render_failed,
     render_timeout,
+    shot_not_ready,
 )
 from .lock import paid_render_lock
-from .media import cleanup_staged_media, stage_script_media
+from .media import cleanup_staged_media, stage_script_media, staged_media_directory
 from .models import JobStatus, VideoScript
 from .project import materialize_shot, require_shot_render_ready
 from .schema import load_script, resolve_image_asset
@@ -77,6 +78,13 @@ async def render_script(
     project_shot_id: str | None = None,
 ) -> RunStore:
     script = load_script(script_path)
+    if script.project_shot_id is not None and project_shot_id != script.project_shot_id:
+        raise shot_not_ready(
+            "A materialized project shot must be rendered with 'project render-shot' so "
+            "keyframe approval and shot order are enforced."
+        )
+    if project_shot_id is not None and script.project_shot_id != project_shot_id:
+        raise shot_not_ready("The materialized script does not match the requested project shot.")
     store = RunStore(repo_root, script, shot_id=project_shot_id)
     try:
         probe = await adapter.probe()
@@ -252,6 +260,7 @@ async def recover_run(record_path: Path, *, adapter: ComfyAdapter) -> RunStore:
     if store.status is not JobStatus.TIMED_OUT:
         return store
     record = store.as_dict()
+    staged_dir = _recovery_staged_directory(store, record)
     prompt_id = record.get("prompt_id")
     if not isinstance(prompt_id, str) or not prompt_id:
         error = render_failed("Timed-out run has no prompt_id for history recovery.")
@@ -271,6 +280,7 @@ async def recover_run(record_path: Path, *, adapter: ComfyAdapter) -> RunStore:
             prompt_id=prompt_id,
             error={"type": "/errors/render-failed"},
         )
+        cleanup_staged_media(staged_dir)
         return store
     if event.status is not JobStatus.SUCCEEDED or not event.video_bytes:
         error = output_missing("Recovered history has no downloadable video output.")
@@ -285,4 +295,21 @@ async def recover_run(record_path: Path, *, adapter: ComfyAdapter) -> RunStore:
     if event.output_metadata:
         artifact["source"] = event.output_metadata.get("source")
     store.transition(JobStatus.SUCCEEDED, prompt_id=prompt_id, artifact=artifact)
+    cleanup_staged_media(staged_dir)
     return store
+
+
+def _recovery_staged_directory(store: RunStore, record: dict[str, Any]) -> Path | None:
+    project_id = record.get("project_id")
+    source = store.record_path.resolve()
+    if (
+        not isinstance(project_id, str)
+        or source.name != "run.json"
+        or len(source.parents) < 5
+        or source.parents[0].name != store.run_id
+        or source.parents[1].name != "runs"
+        or source.parents[2].name != project_id
+        or source.parents[3].name != "projects"
+    ):
+        return None
+    return staged_media_directory(source.parents[4], project_id, store.run_id)

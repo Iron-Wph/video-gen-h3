@@ -21,6 +21,7 @@ assets: []
 shots:
   - shot_id: SC01_SH01
     beat: 水流把静止的纸船带离路边积水。
+    pivot: 纸船加速到画面右侧，行进方向已清晰建立。
     story_function: 建立纸船、空间方向和旅程的起点。
     cut_duration_seconds: 5
     generation_duration_seconds: 5
@@ -43,6 +44,7 @@ shots:
         结尾纸船保持完整、船头向右并继续前进；无人物、无文字、无第二只纸船。
   - shot_id: SC01_SH02
     beat: 排水口把旅程变成一次可见的危险转折。
+    pivot: 纸船在即将被吸入时偏转船头，逃离排水口吸力。
     story_function: 让纸船偏离吸力并完成全片的主要转折。
     cut_duration_seconds: 5
     generation_duration_seconds: 5
@@ -65,6 +67,7 @@ shots:
         结尾纸船位于画面右侧且完整；无人物、无文字、无第二只纸船。
   - shot_id: SC01_SH03
     beat: 纸船离开急流，在暖色倒影中停稳。
+    pivot: 纸船完全停稳，暖色倒影从波动恢复平静。
     story_function: 释放前一镜头的压力并给旅程一个清晰终点。
     cut_duration_seconds: 5
     generation_duration_seconds: 5

@@ -84,7 +84,7 @@ def validate_script_media(script_path: Path, script: VideoScript) -> dict[str, M
                     f"got {info.duration_seconds:.3f}s.",
                     error_path=f"$.inputs.reference_{kind}s[{index}].path",
                 )
-            if kind == "video" and (info.fps is None or not 23.9 <= info.fps <= 60.5):
+            if kind == "video" and (info.fps is None or not 23.976 <= info.fps <= 60.0):
                 raise media_invalid(
                     f"Reference video {index + 1} FPS must be 23.976-60; got {info.fps or 0:.3f}.",
                     error_path=f"$.inputs.reference_videos[{index}].path",
@@ -107,15 +107,7 @@ def stage_script_media(
 ) -> tuple[dict[str, str], Path | None]:
     if not script.media_assets():
         return {}, None
-    target_dir = (
-        repo_root.resolve()
-        / ".runtime"
-        / "ComfyUI"
-        / "input"
-        / "video_flow"
-        / script.project_id
-        / run_id
-    )
+    target_dir = staged_media_directory(repo_root, script.project_id, run_id)
     try:
         target_dir.mkdir(parents=True, exist_ok=False)
         staged: dict[str, str] = {}
@@ -144,6 +136,12 @@ def stage_script_media(
 def cleanup_staged_media(path: Path | None) -> None:
     if path is not None and path.exists():
         shutil.rmtree(path)
+
+
+def staged_media_directory(repo_root: Path, project_id: str, run_id: str) -> Path:
+    return (
+        repo_root.resolve() / ".runtime" / "ComfyUI" / "input" / "video_flow" / project_id / run_id
+    )
 
 
 def _duration_seconds(container: av.container.InputContainer, stream: av.stream.Stream) -> float:

@@ -46,6 +46,7 @@ def _shot(shot_id: str, trim_in: float, transition: str) -> dict[str, object]:
     return {
         "shot_id": shot_id,
         "beat": f"Beat for {shot_id}.",
+        "pivot": f"The visible state for {shot_id} reaches its cut point.",
         "story_function": f"Show the visual state for {shot_id}.",
         "cut_duration_seconds": 1,
         "generation_duration_seconds": 5,

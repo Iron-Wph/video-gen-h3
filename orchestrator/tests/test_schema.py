@@ -4,7 +4,9 @@ import hashlib
 
 import pytest
 
+import video_flow.media as media_module
 from video_flow.errors import VideoFlowError
+from video_flow.media import MediaMetadata
 from video_flow.schema import load_script
 
 
@@ -212,6 +214,46 @@ def test_v3_video_fps_is_rejected_before_render(
                 ]
             },
         }
+    )
+
+    with pytest.raises(VideoFlowError) as raised:
+        load_script(write_script(valid_script_data))
+
+    assert raised.value.error_type == "/errors/media-invalid"
+    assert "FPS" in raised.value.detail
+
+
+@pytest.mark.parametrize("fps", [23.975, 60.001])
+def test_v3_video_fps_exact_boundary_is_enforced(
+    tmp_path,
+    valid_script_data,
+    write_script,
+    make_video,
+    monkeypatch,
+    fps,
+):
+    script_path = write_script(valid_script_data)
+    video = make_video(script_path.parent / "boundary.mp4", duration=2.0, fps=24)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "inputs": {
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": video.name,
+                        "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                        "purpose": "camera",
+                    }
+                ]
+            },
+        }
+    )
+    monkeypatch.setattr(
+        media_module,
+        "probe_media",
+        lambda _path, *, kind: MediaMetadata(kind=kind, duration_seconds=2.0, fps=fps),
     )
 
     with pytest.raises(VideoFlowError) as raised:

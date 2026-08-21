@@ -22,6 +22,7 @@
 | 2026-08-21 | v0.4 | 用户批准 v0.4 完整设计；该批准只放行生产实现，不授权任何付费 H3 请求 | Wph / Codex |
 | 2026-08-21 | v0.4.1 | WI-008 实现确认视频/音频 purpose 枚举及真实 H3 role；无费用契约捕获通过 | Codex |
 | 2026-08-21 | v0.4.2 | WI-009–WI-012 实现多镜头项目、模板、逐镜头批准、本地成片与零费用纵向演练 | Codex |
+| 2026-08-21 | v0.4.3 | 规格复核补强项目脚本费用闸门、pivot、FLF 首帧批准、媒体边界/恢复清理及真实上传证据 | Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -281,7 +282,7 @@ erDiagram
   - 超时/缓存：单资产探测/复制各 120s；不缓存元数据，因文件哈希是每次付费门的当前事实。
 - **`API-PROJECT-001` materializeShot** — 实现 `REQ-PROJECT-001`–`REQ-PROJECT-003`
   - 类型：CLI/领域 seam；输入为已校验 `project.yaml` 与一个 `shot_id`，输出为该镜头独立 `script.yaml`。
-  - 规则：一次只物化一个镜头；输出包含具体 prompt、规格和媒体哈希，不含批准布尔值或 Token。
+  - 规则：一次只物化一个镜头；输出包含具体 prompt、规格、媒体哈希和 `project_shot_id`，不含批准布尔值或 Token；该脚本只能经 `render-shot` 提交。
   - 幂等：相同项目内容生成逐字节相同脚本；若已有手工修改的不同文件则拒绝覆盖。
   - 超时/缓存：本地操作目标 <1s；不缓存，原子写入。
 - **`API-TEMPLATE-001` save/instantiateTemplate** — 实现 `REQ-TEMPLATE-001`–`REQ-TEMPLATE-002`
@@ -304,6 +305,7 @@ erDiagram
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 契约版本 | `schema_version` | 同名 | integer | 是 | 已支持 `1/2`；v0.4 新增 `3` | — | 否 |
 | 项目 ID | `project_id` | 目录名 | string | 是 | 2–64 位小写字母/数字/`_`/`-` | — | 否 |
+| 项目镜头绑定 | `project_shot_id` | 运行规格与脚本哈希 | string | 仅项目物化脚本是 | `SCnn_SHnn[a-z]?`；必须经同一 ID 的 `render-shot` 提交，通用 `render` 拒绝 | — | 否 |
 | 标题 | `title` | 同名 | string | 是 | 1–120 字符 | 字符 | 否 |
 | 原始创意 | `source_idea` | 同名 | string | 是 | 1–2000 字符 | 字符 | 可能，用户输入不做自动检测 |
 | H3 提示词 | `prompt` | 同名 | string | 是 | 1–5000 字符 | 字符 | 可能，依内容而定 |
@@ -322,6 +324,8 @@ erDiagram
 | 项目契约版本 | `project_schema_version` | 同名 | integer | 项目是 | 当前只允许 `1` | — | 否 |
 | 目标成片时长 | `target_duration_seconds` | 同名 | number | 项目是 | >0；镜头 cut 时长之和须在目标 ±1s | 秒 0.001 | 否 |
 | 镜头 ID | `shot_id` | 目录/字段 | string | 镜头是 | `SCnn_SHnn[a-z]?`；项目内唯一且按数组顺序播放 | — | 否 |
+| 镜头节拍 | `beat` | 同名 | string | 镜头是 | 1–240 字符；可观察的本镜头叙事事件 | 字符 | 可能，依内容而定 |
+| 镜头转折点 | `pivot` | 同名 | string | 镜头是 | 1–240 字符；声明作为拆镜/切镜边界的状态或叙事变化 | 字符 | 可能，依内容而定 |
 | 剪辑时长 | `cut_duration_seconds` | 同名 | number | 镜头是 | >0；不得大于 generation 时长 | 秒 0.001 | 否 |
 | 生成时长 | `generation_duration_seconds` | 投影为 `duration_seconds` | integer | 镜头是 | 5–15；不是机械的成片切块长度 | 秒 | 否 |
 | 镜头功能 | `story_function` | 同名 | string | 镜头是 | 1–240 字符；禁止只写“好看” | 字符 | 否 |
@@ -816,8 +820,8 @@ v0.4 上线前检查单（本节定义门槛，M10 执行时逐项回写“过/N
 | 检查项 | 当前 | 放行证据 |
 | --- | --- | --- |
 | v0.4 设计与 ADR-007–ADR-012 | 过 | 本文状态为“已批准 v0.4”，变更记录含 2026-08-21 用户批准 |
-| schema/project/媒体/模板/拼接测试 | 过 | `74 passed`；ruff lint/format、design check、`git diff --check` 全绿 |
-| 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 过 | 固定 ComfyUI 已探测 LoadVideo/LoadAudio；当前请求捕获再次证明 image/video/audio 为 `mm_file://` 对应 role，network_requests=0 |
+| schema/project/媒体/模板/拼接测试 | 过 | `81 passed`；ruff lint/format、design check、`git diff --check` 全绿 |
+| 真实 ComfyUI 媒体节点与 H3 payload 无费用捕获 | 过 | 固定 ComfyUI 已探测 LoadVideo/LoadAudio；真实图片转码、视频 `save_to(MP4/H264)` 与音频 MP3 编码后才在传输口截获，image/video/audio 均为 `mm_file://` 对应 role，network_requests=0 |
 | 逐镜头费用隔离 | 过 | SH01 成功后 `project next` 仅展示 SH02；未确认 SH02 时 fake submission 保持 1，确认后才变为 2 |
 | 用户文档与可复制 Codex 提示词 | 过 | README、`docs/CODEX_WORKFLOW.md`、`docs/MULTI_SHOT_WORKFLOW.md` 与三镜头示例校验通过 |
 | 应用回滚 | 已定义 | 切回 v0.3 最后已验证 commit/tag；不删除 v0.4 用户数据 |

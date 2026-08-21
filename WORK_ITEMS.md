@@ -110,7 +110,9 @@
   - 第二镜头的真实 API-format fake 工作流同时包含 LoadImage、LoadVideo、LoadAudio 与 MiniMaxH3ReferenceToVideoNode；run 结束后隔离媒体已清理。
   - 固定节点请求捕获再次证明图片/视频/音频进入 `/v2/video_generation` 的 `mm_file://` 与对应 role，`network_requests=0`。
   - 新增可机械校验的三镜头无脸示例、完整多镜头中文 Codex 提示词，以及剧本→角色/关键帧→逐镜头批准→拼接→模板复用文档；`cinematic-director` 规则明确映射到 beat/pivot、blocking、终态和 continuity。
-  - 完整测试 `74 passed`；ruff lint/format、design-doc lint、示例 project validate、`git diff --check` 全绿；M10 合成测试 0.58s/最大 RSS 约 83.4MiB，真实 H3 请求 0。
+  - 规格复核补强：物化脚本带 `project_shot_id` 且禁止通用 `render` 绕过项目闸门；有脸 FLF 关键帧必须等于首帧；每镜头 pivot 成为必填契约；视频 FPS 严格限定 `23.976–60.000`；timed_out 只在恢复至终态后清理 staging。
+  - 无费用节点捕获不再伪造媒体上传函数；图片实际转为 PNG，视频实际调用 `save_to(MP4/H264)`，音频实际编码为 MP3，仅最外层传输口返回合成 `mm_file://`；上传字节非空且 `network_requests=0`。
+  - 完整测试 `81 passed in 4.52s`；ruff lint/format、design-doc lint、示例 project validate、`git diff --check` 全绿；真实 H3 请求 0。
 
 ## WI-001 — 无费用 CLI 纵向切片
 

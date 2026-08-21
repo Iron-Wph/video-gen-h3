@@ -89,6 +89,7 @@ uv run --project orchestrator video-flow --json project validate \
 校验会检查：
 
 - `SCnn_SHnn` 镜头 ID 唯一且数组顺序就是最终播放顺序；
+- 每个镜头都必须声明可观察的 `beat` 和真正发生变化的 `pivot`；
 - 每次生成 5–15 秒，裁剪点不越过生成时长；
 - cut 总时长与目标时长误差不超过 1 秒；
 - 最后一个镜头以 `end` 结束；
@@ -103,6 +104,8 @@ uv run --project orchestrator video-flow --json project materialize \
 ```
 
 生成的 `shots/SC01_SH01/script.yaml` 是一次付费任务的完整、确定性投影。相同项目会生成相同内容；如果文件被手工改过，CLI 会拒绝覆盖。
+物化脚本带有 `project_shot_id`，不能用通用 `render` 命令提交；只有
+`project render-shot` 会在付费前同时复核关键帧批准、镜头顺序和单镜头费用确认。
 
 ## 3. 素材和关键帧批准
 
@@ -111,12 +114,12 @@ uv run --project orchestrator video-flow --json project materialize \
 | 类型 | 数量/时长 | 用途示例 | 实际 H3 绑定 |
 | --- | --- | --- | --- |
 | image | 最多 9 张 | `character_identity`、`composition`、`style` | `LoadImage` → `first_frame/last_frame` 或 `reference_images.image_N` → `mm_file://` |
-| video | 最多 3 段；单段 2–15s；合计≤15s | `motion`、`camera`、`character_action` | `LoadVideo.file` → `reference_videos.video_N` → `role=reference_video` |
+| video | 最多 3 段；单段 2–15s；合计≤15s；23.976–60fps | `motion`、`camera`、`character_action` | `LoadVideo.file` → `reference_videos.video_N` → `role=reference_video` |
 | audio | 最多 3 段；单段 2–15s；合计≤15s | `voice`、`sound`、`music`、`timing` | `LoadAudio.audio` → `reference_audios.audio_N` → `role=reference_audio` |
 
 图片由编排器通过本机 `/upload/image` 上传原始字节；视频和音频按哈希复制到当前 run 的 ComfyUI input 隔离目录。自定义节点再上传到 H3 文件接口，并把得到的 `mm_file://` 引用放入生成请求。因此写在 prompt 里的 `Image 1`、`Video 1`、`Audio 1` 不是装饰文本，真实节点连线和请求捕获测试会证明素材进入了对应槽位。三种编号按类型各自从 1 开始，顺序与 YAML 数组一致。
 
-有脸镜头必须先批准当前关键帧内容：
+有脸镜头必须先批准当前关键帧内容；对首尾帧模式，这张关键帧必须就是首帧：
 
 ```bash
 uv run --project orchestrator video-flow asset approve \

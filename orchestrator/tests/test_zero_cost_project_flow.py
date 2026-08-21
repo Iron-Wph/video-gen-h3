@@ -57,6 +57,7 @@ def _write_reference_project(root: Path, *, video: Path, audio: Path) -> Path:
             {
                 "shot_id": "SC01_SH01",
                 "beat": "The cat enters and reaches center stage.",
+                "pivot": "The cat stops at center, creating the action cut point.",
                 "story_function": "Establish identity, stage geography, and travel direction.",
                 "cut_duration_seconds": 1,
                 "generation_duration_seconds": 5,
@@ -82,6 +83,7 @@ def _write_reference_project(root: Path, *, video: Path, audio: Path) -> Path:
             {
                 "shot_id": "SC01_SH02",
                 "beat": "The cat completes one turn and holds its finish.",
+                "pivot": "The turn resolves into a still front-facing pose.",
                 "story_function": "Resolve the movement with a readable final pose.",
                 "cut_duration_seconds": 1,
                 "generation_duration_seconds": 5,
