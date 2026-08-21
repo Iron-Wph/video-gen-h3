@@ -90,7 +90,7 @@
 
 ## WI-005 — Codex 使用文档与样例
 
-- 状态：待办
+- 状态：已完成
 - 目标：让用户可以复制一段中文提示词，由 Codex 生成脚本并安全运行整个工作流。
 - 关联设计：`REQ-001`–`REQ-007`；M5。
 - 输入：已验证 CLI 和运行时。
@@ -101,6 +101,11 @@
 - 发布目标：本地使用文档。
 - 验证命令：README 命令冒烟；`video-flow validate examples/single-shot/script.yaml`。
 - 预期证据：完整命令记录和样例校验退出 0。
+- 完成证据（2026-08-21）：
+  - README 已增加 Codex 本地链路与快速开始；`docs/CODEX_WORKFLOW.md` 覆盖安装、密钥、逐次付费门、无费用演练和故障恢复。
+  - `.env.example` 只含空 Token；文档明确 Codex 桌面任务不需要额外 OpenAI API，且禁止把 Token 发到聊天或工作流。
+  - 样例校验退出 0；fake run `32d0c05c-bbaf-47a2-99e7-d10fb7e01da9` 成功生成 31-byte 标记 MP4，网络请求 0。
+  - 文档所列格式、lint 与完整测试命令均通过（`31 passed`）；未声称已完成付费验证。
 
 ## WI-006 — 一次付费 live smoke
 

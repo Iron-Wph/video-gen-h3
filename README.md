@@ -8,6 +8,30 @@
 
 本节点包让你可以直接在 ComfyUI 工作流中通过 MiniMax H3 API 生成视频。支持文生视频、首尾帧生视频、以及引用生视频（图片、视频、音频）三种生成模式。同时提供 tensor 输入和 URL 输入两种节点，你可以选择加载本地文件或直接传入公开 URL 而无需上传。
 
+## Codex 本地工作流（本分支新增）
+
+本分支增加了一条面向 Codex 桌面版的安全链路：Codex 在本地生成并校验 YAML 脚本，固定版本的 ComfyUI 作为 loopback 队列服务，再由本节点调用 MiniMax H3。脚本生成直接使用当前 Codex 任务，**不需要额外购买 OpenAI API**。
+
+```text
+创意 → Codex 写 YAML → 本地 Schema/节点探测 → 用户逐次批准费用
+     → ComfyUI 单次排队 → MiniMax H3 → 本地 MP4 + 脱敏运行记录
+```
+
+MVP 支持一个 5–15 秒文生视频镜头，并具备环境密钥、付费门、断线 history 恢复和禁止自动重提。完整安装、可复制的中文 Codex 提示词及故障恢复见 [Codex 工作流指南](docs/CODEX_WORKFLOW.md)。
+
+快速无费用验证：
+
+```bash
+uv sync --project orchestrator --extra dev
+uv run --project orchestrator video-flow --json comfy setup
+uv run --project orchestrator video-flow --json comfy start
+uv run --project orchestrator video-flow --json probe
+uv run --project orchestrator video-flow render \
+  examples/single-shot/script.yaml --fake --confirm-cost
+```
+
+> Codex 模式下不要在节点 UI 或 YAML 中保存 Token。请复制 `.env.example` 为 `.env`，只在本机填写；每次真正生成前仍需审阅脚本并明确批准一次费用。
+
 ## 测试环境
 
 | 组件 | 版本 |
@@ -124,6 +148,9 @@ curl --request POST \
 
 - **base_url**：你的 MiniMax H3 兼容 API 端点的 base URL（不含尾部斜杠）。
 - **token**：用于 Authorization 请求头的 bearer token。
+
+如果使用上面的 Codex 本地工作流，优先通过 ComfyUI 进程环境变量
+`MINIMAX_H3_BASE_URL` 和 `MINIMAX_H3_TOKEN` 配置。环境值优先于 UI 输入，并能避免 Token 被写入工作流和 history。
 
 ### 使用的 API 端点
 
