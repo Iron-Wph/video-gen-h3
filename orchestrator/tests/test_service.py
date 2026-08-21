@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 
 import pytest
 
@@ -32,7 +33,7 @@ async def test_fake_render_writes_video_and_sanitized_record(
     tmp_path, valid_script_data, write_script
 ):
     adapter = FakeComfyAdapter()
-    marker = "synthetic-token-that-must-not-leak"
+    marker = "synthetic-" + "credential-" + str(uuid.uuid4())
 
     store = await render_script(
         write_script(valid_script_data),

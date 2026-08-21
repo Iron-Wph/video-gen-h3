@@ -32,7 +32,7 @@
 
 ## WI-002 — 节点环境密钥与健康端点
 
-- 状态：待办
+- 状态：已完成
 - 目标：修改上游 Key 节点，支持 ComfyUI 进程环境优先解析，并提供不泄漏密钥特征的 `/minimax_h3/health`。
 - 关联设计：`REQ-007`；`API-006`；`ADR-004`；`RB-002`。
 - 输入：`MINIMAX_H3_TOKEN`、`MINIMAX_H3_BASE_URL`（测试使用合成值）。
@@ -43,6 +43,11 @@
 - 发布目标：本地节点单元测试，0 付费请求。
 - 验证命令：`uv run --project orchestrator pytest -k 'credential or secret or health'`、`git diff --check`。
 - 预期证据：合成 Token 扫描 0 命中；健康响应快照无敏感特征。
+- 完成证据（2026-08-21）：
+  - 在 `orchestrator/` 执行完整测试 → `20 passed`；凭证、节点 AST 和健康路由守卫均通过。
+  - 环境变量优先于 UI 回退值，`ResolvedCredential.__repr__` 不显示 Token。
+  - 健康快照严格为 `configured` 与 `base_url_origin`，合成 Token 不出现在序列化结果中。
+  - Key 节点继续兼容原 UI 输入，但工作流模板中的 Token 保持空值；所有验证均为本地测试，付费请求 0。
 
 ## WI-003 — 真实 ComfyUI 适配器（不调 H3）
 

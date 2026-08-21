@@ -26,6 +26,7 @@ from comfy_api_nodes.util.conversions import (
 )
 
 from .api_client import MinimaxH3Key, run_task, upload_file
+from .credentials import resolve_credentials
 
 # A custom io type carrying the base_url + token from the Key node to the
 # generation nodes. Both sides use the same io_type string so they connect.
@@ -87,11 +88,8 @@ class MiniMaxH3KeyNode(IO.ComfyNode):
 
     @classmethod
     def execute(cls, base_url, token) -> IO.NodeOutput:
-        if not token:
-            raise ValueError("MiniMax H3 token is required.")
-        if not base_url:
-            raise ValueError("MiniMax H3 base_url is required.")
-        return IO.NodeOutput(MinimaxH3Key(base_url, token))
+        credential = resolve_credentials(base_url, token)
+        return IO.NodeOutput(MinimaxH3Key(credential.base_url, credential.token))
 
 
 class MiniMaxH3TextToVideoNode(IO.ComfyNode):
