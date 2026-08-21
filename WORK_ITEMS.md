@@ -143,7 +143,7 @@
 
 ## WI-006 — 一次付费 live smoke
 
-- 状态：阻塞（需用户配置 metaso Token/余额，并批准最终 prompt 与一次费用）
+- 状态：已完成
 - 目标：生成并归档一个 5s/768P MP4。
 - 关联设计：`REQ-003`、`REQ-004`、`REQ-006`、`REQ-007`；M4。
 - 输入：已批准的最终 YAML；用户本地 `.env`；可用余额。
@@ -154,3 +154,9 @@
 - 发布目标：本机 live smoke，恰好 1 个付费任务。
 - 验证命令：在展示最终参数后再生成，命令不预先写入文档以防误触。
 - 预期证据：`EVT:render_succeeded`；非空 MP4；Token 扫描 0 命中。
+- 完成证据（2026-08-21）：
+  - 用户在审阅 5 秒、768P、16:9、首帧生视频参数及预计 `0.45–0.50 元`费用后，明确要求生成；仅提交 `script-i2v.yaml` 一次。
+  - 唯一 run `fa221745-70d4-4308-9326-3e4a611490e4`，唯一 ComfyUI prompt `7907365f-5cac-484b-a8f8-9f94f4ffa6af`，状态 `prepared → queued → running → succeeded`，没有自动重提。
+  - 成片 `orange-cat-dance-i2v.mp4` 为 H.264 + AAC、1344×768、24fps、约 5.17 秒、684635 bytes；SHA-256 `8e9990eb9e45eebbc3786604e64c022ea019153beb0218879a27db4a6d18d8e7`。
+  - `EVT:secret_guard_passed` 扫描 2 个提交载荷；run JSON 无 Token/API Key/Authorization 命中；`EVT:render_succeeded.elapsed_seconds=68.132281`。
+  - 六帧视觉抽查确认角色、客厅和固定机位连续，左右舞步、转身及双爪举起收尾均可见；ComfyUI 已在验收后关闭。

@@ -1,6 +1,6 @@
 # ORANGE_CAT_SC01_SH01_v01_kf-first
 
-- 状态：候选，待用户批准。
+- 状态：已批准并完成一次真实首帧生视频（2026-08-21）。
 - 图片：`ORANGE_CAT_SC01_SH01_v01_kf-first.png`
 - SHA-256：`2b23b773fce2d619cd86f5f0cc485d8e41837b12a5e497f2042bd8df611e533f`
 - 尺寸：1672×941，16:9。
@@ -8,6 +8,13 @@
 - 用途 A：`script-i2v.yaml` 的真实 `first_frame`。
 - 用途 B：`script-r2v.yaml` 的 `Image 2` 构图参考。
 - 禁止用途：九宫格分镜审阅图不能替代本图作为视频首帧。
+
+## 实际使用证据
+
+- run：`fa221745-70d4-4308-9326-3e4a611490e4`
+- prompt：`7907365f-5cac-484b-a8f8-9f94f4ffa6af`
+- 节点角色：`first_frame`
+- 成片：`../runs/fa221745-70d4-4308-9326-3e4a611490e4/orange-cat-dance-i2v.mp4`
 
 ## 连续性检查
 
