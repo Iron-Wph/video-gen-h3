@@ -1,0 +1,153 @@
+project_schema_version: 1
+project_id: afterglow-garden
+title: 余光
+source_idea: >-
+  凌晨断电前，一台老旧温室维护机器人把胸腔里最后一枚发光电芯留在枯萎花盆中，
+  让一朵花在它熄灭后继续发光。
+target_duration_seconds: 15
+ratio: "16:9"
+resolution: 768P
+watermark: false
+continuity:
+  identity_locks:
+    - subject_id: m7
+      identity_string: >-
+        M-7，一台约 60 厘米高的老旧温室维护机器人，米白掉漆珐瑯圆顶头壳，
+        单条水平青色传感器窄缝，左颞有三角凹痕，污黑黄铜四肢，
+        右肩斜挎暗绿帆布工具包。
+  rules:
+    - M-7 始终位于画面右侧并面向左侧花盆，相机不跨越 M-7 与花盆的轴线。
+    - 全片任一时刻只有一处黄金暖光，位置依次为 M-7 胸口、土壤下、花心。
+    - 同一枚六边形玻璃电芯、同一只右前盆沿有缺口的陶盆、同一株花在相邻镜头连续。
+    - M-7 的胸腔从电芯离开后保持全暗；花开放后恰好有五片半透明乳白花瓣。
+  state_ledger:
+    - SC01_SH01 结束时电芯停在土壤上方且胸腔全暗；SC01_SH02 以电芯已半埋在同一土壤中开始。
+    - SC01_SH02 结束时右手完全清框且土下暖光停稳；SC01_SH03 以 M-7 坐在花盆右侧、花蕾仍闭合开始。
+    - SC01_SH03 结束时土壤与电芯全暗，唯一暖光转移到五瓣花的花心。
+assets:
+  - asset_id: m7-ref
+    kind: image
+    path: assets/candidates/AGLO_CHAR-m7_v02_ref-body.png
+    sha256: 3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517
+    purpose: character_identity
+  - asset_id: greenhouse-plate
+    kind: image
+    path: assets/candidates/AGLO_LOC-greenhouse_v01_plate-wide.png
+    sha256: 8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6
+    purpose: composition
+  - asset_id: sh01-kf-first
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH01_v03_kf-first.png
+    sha256: ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea
+    purpose: composition
+  - asset_id: sh01-kf-last
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH01_v03_kf-last.png
+    sha256: 1c791b03f97b5db096edb700903ed37c0d894f6abb9103ecb925d2d01ea2b774
+    purpose: composition
+  - asset_id: sh02-kf-first
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH02_v01_kf-first.png
+    sha256: 5dd6b157a2cd1c7eed18214ae2f423c410973b0e92eb63c2f020b12e55e432fc
+    purpose: composition
+  - asset_id: sh02-kf-last
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH02_v01_kf-last.png
+    sha256: 59c1dab3ea2c00904f18601cac6bb27236f1a8f30af792539a4b8e3affce3368
+    purpose: composition
+  - asset_id: sh03-kf-first
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH03_v02_kf-first.png
+    sha256: c65c181e1964583060073e280de01ba47f805791346569f3e3dd98d0daf070a1
+    purpose: composition
+  - asset_id: sh03-kf-last
+    kind: image
+    path: assets/candidates/AGLO_SC01_SH03_v02_kf-last.png
+    sha256: 2e663afb6da557c391ec45db00a5e500f2981901428a3a1a54587caca6dbdde9
+    purpose: composition
+shots:
+  - shot_id: SC01_SH01
+    beat: M-7 把最后的电芯从胸口移向花盆，作出赠予的选择。
+    pivot: 电芯离开胸腔并停在土壤上方，选择已经不可逆地开始。
+    story_function: 建立 M-7、花盆、唯一电芯的关系，并让牺牲成为可见动作。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: WS
+    camera_angle: 平视，机位距地 80 厘米，35mm 等效
+    camera_behavior: fixed camera
+    primary_action: M-7 的右臂从胸前向画面左下方缓慢伸出，电芯停在土壤上方约 5 厘米。
+    start_state: M-7 跪在画面右侧，右手的唯一电芯位于胸腔前，花蕾闭合。
+    end_state: 电芯停在花盆土壤上方，M-7 头部与手臂静止，空胸腔全暗。
+    transition_to_next: hard_cut
+    has_legible_face: true
+    keyframe_asset_id: sh01-kf-first
+    script_path: shots/SC01_SH01/script.yaml
+    render:
+      generation_mode: reference_to_video
+      prompt: >-
+        [固定镜头] 引用图1锁定 M-7 的头壳、传感器窄缝、左颞凹痕、三指手和工具包；
+        引用图2锁定开场构图。M-7 只完成一个连续动作：右臂以均匀慢速向画面左下方伸出，
+        同一只三指手带着同一枚电芯从胸前移到土壤上方，接近终点时减速并完全停住。
+        头部、左臂、身体、花盆和闭合花蕾始终不动；胸腔随电芯离开逐渐变暗，
+        画面始终只有电芯这一处黄金暖光。结尾保持 M-7 在右、花盆在左、
+        电芯停在土壤上方且胸腔全暗，镜头连续且构图不改变。
+      reference_image_asset_ids:
+        - m7-ref
+        - sh01-kf-first
+  - shot_id: SC01_SH02
+    beat: M-7 撤回手指，把电芯留在土中并承担选择的后果。
+    pivot: 三根手指完全离开画面，电芯在土中保持不动。
+    story_function: 用结果镜头避开放入动作，同时证明赠予已经不可撤回。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: ECU
+    camera_angle: 从花盆右前上方俯拍 25 度，机位距土面 20 厘米，85mm 等效
+    camera_behavior: fixed camera
+    primary_action: M-7 的右手三根手指从电芯上方缓慢向画面右侧撤离并完全清框。
+    start_state: 唯一电芯半埋在同一土壤中，右手三指悬在电芯上方约 2 厘米。
+    end_state: 手和手腕完全离开画面，电芯、土壤裂缝和土下暖光位置不变。
+    transition_to_next: hard_cut
+    has_legible_face: false
+    script_path: shots/SC01_SH02/script.yaml
+    render:
+      generation_mode: first_last_frame
+      prompt: >-
+        使用第一张图作为开场帧、第二张图作为收尾帧。两帧之间只发生一个连续动作：
+        右手三根金属手指以均匀慢速向画面右侧撤离，减速后完全清出画面。
+        相机固定；同一枚半埋电芯、盆沿缺口、三道土壤裂缝、花茎、焦点和蓝灰背景始终不动。
+        土下的一处黄金暖光保持稳定，电芯不抬起、不旋转、不改变埋入深度。
+      first_frame_asset_id: sh02-kf-first
+      last_frame_asset_id: sh02-kf-last
+  - shot_id: SC01_SH03
+    beat: 花蕾在熄灭的 M-7 身边开放，让赠予产生余光。
+    pivot: 五片花瓣完全展开，唯一暖光稳定停在花心。
+    story_function: 展示赠予的后果，并以 M-7 的黑暗与花心的光完成结局。
+    cut_duration_seconds: 5
+    generation_duration_seconds: 5
+    trim_in_seconds: 0
+    shot_size: MS
+    camera_angle: 花心高度平视，机位距地 65 厘米，50mm 等效
+    camera_behavior: fixed camera for the first paid take
+    primary_action: 闭合花蕾以一次连续动作展开为恰好五片花瓣，暖光同步从土下转移到花心。
+    start_state: M-7 在画面右侧全暗静坐，花盆在左，花蕾闭合，唯一暖光位于土壤下。
+    end_state: 恰好五片半透明乳白花瓣完全展开并停住，唯一暖光位于花心，M-7 保持全暗不动。
+    transition_to_next: end
+    has_legible_face: true
+    keyframe_asset_id: sh03-kf-first
+    script_path: shots/SC01_SH03/script.yaml
+    render:
+      generation_mode: first_last_frame
+      prompt: >-
+        使用第一张图作为开场帧、第二张图作为收尾帧。两帧之间只发生一次连续开花：
+        同一枚闭合花蕾平稳展开为恰好五片分离的半透明乳白花瓣，动作在结尾前减速并停住。
+        相机固定；M-7 的头壳、凹痕、传感器窄缝、坐姿、双手、工具包、全暗胸腔、
+        花盆、土壤、温室和构图始终不变。唯一黄金暖光随花瓣展开从土壤下逐渐移到花心，
+        结尾只在花心稳定发光，花瓣开放后保持不动。
+      first_frame_asset_id: sh03-kf-first
+      last_frame_asset_id: sh03-kf-last
+assembly:
+  output_name: afterglow-garden.mp4
+  fps: 24
+  transition: hard_cut

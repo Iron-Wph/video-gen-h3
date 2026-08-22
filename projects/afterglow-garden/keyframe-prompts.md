@@ -2,7 +2,7 @@
 
 > 生成方式：Codex 内建 `imagegen`，seed 不可用，记录为 `null`。
 > 输入锁：`AGLO_CHAR-m7_v02_ref-body` 与 `AGLO_LOC-greenhouse_v01_plate-wide` 已批准。
-> 状态：六张当前候选待用户按 SH01 → SH02 → SH03 逐组批准。
+> 状态：用户于 2026-08-23 回复“都批准”；六张当前关键帧已按 asset_id + SHA-256 绑定批准。
 > H3 创建请求：0；ComfyUI queue：0；视频生成：0。
 
 ## 公共不可变字符串
@@ -88,4 +88,4 @@ Derive from SH03 v02 first; do not regenerate M-7, the pot or greenhouse. Change
 - SH02：首帧三指可数；尾帧手部完全清框；电芯/土壤/盆沿缺口/光源一致，通过。
 - SH03：M-7 身份与坐姿一致；首帧土下暖光、尾帧五瓣花心暖光；胸腔始终全暗，通过。
 - 三组均为 1672×941 PNG，接近原生 16:9，高于 768P 输入需求；无文字、水印、人类、第二机器人、第二花盆或第二电芯。
-- 只有用户批准当前 SHA-256 后，项目批准记录才会绑定这些关键帧。静态批准仍不授权任何 H3 请求。
+- 六张当前 SHA-256 已写入 `project.yaml`，并由 `approvals.jsonl` 的 `EVT:asset_approved` 事件绑定；任一文件变化都会使旧批准失效。静态批准仍不授权任何 H3 请求。

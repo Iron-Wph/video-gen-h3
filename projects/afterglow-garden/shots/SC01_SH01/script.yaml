@@ -1,0 +1,22 @@
+schema_version: 2
+project_id: afterglow-garden
+project_shot_id: SC01_SH01
+title: 余光 — SC01_SH01
+source_idea: 凌晨断电前，一台老旧温室维护机器人把胸腔里最后一枚发光电芯留在枯萎花盆中， 让一朵花在它熄灭后继续发光。
+prompt: '[固定镜头] 引用图1锁定 M-7 的头壳、传感器窄缝、左颞凹痕、三指手和工具包； 引用图2锁定开场构图。M-7 只完成一个连续动作：右臂以均匀慢速向画面左下方伸出，
+  同一只三指手带着同一枚电芯从胸前移到土壤上方，接近终点时减速并完全停住。 头部、左臂、身体、花盆和闭合花蕾始终不动；胸腔随电芯离开逐渐变暗， 画面始终只有电芯这一处黄金暖光。结尾保持
+  M-7 在右、花盆在左、 电芯停在土壤上方且胸腔全暗，镜头连续且构图不改变。'
+duration_seconds: 5
+ratio: '16:9'
+resolution: 768P
+watermark: false
+output_name: sc01_sh01.mp4
+generation_mode: reference_to_video
+inputs:
+  reference_images:
+  - path: assets/m7-ref.png
+    sha256: 3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517
+    purpose: character_identity
+  - path: assets/sh01-kf-first.png
+    sha256: ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea
+    purpose: composition
