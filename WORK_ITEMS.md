@@ -4,16 +4,24 @@
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
-- 状态：阶段 A 已批准；阶段 B 的角色/场景候选图待用户批准。
+- 状态：阶段 A 已批准；阶段 B 的角色/场景图已批准，三组首尾关键帧候选待用户逐镜头批准。
 - 目标：用一个 15 秒、3 镜头的原创科幻寓言，完整演练“Codex 剧本→角色/场景图→首尾帧→逐镜头批准→本地成片”。
 - 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-003`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
-- 当前输出：`projects/afterglow-garden/director-plan.md`；`projects/afterglow-garden/asset-prompts.md`；M-7 角色主参考与无角色温室场景图各 1 张候选。
+- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧当前候选各 1 组。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：用户分别审阅并批准角色图和场景图当前哈希；批准后才生成三个镜头的首/尾关键帧候选。
-- 当前费用/网络证据：内建 `imagegen` 生成 3 张静态图（2 张当前候选，1 张已被 v02 取代）；H3 创建请求 0；ComfyUI queue 0；视频生成 0。
+- 下一证据：用户逐组审阅并批准 SH01、SH02、SH03 当前首尾帧哈希；全部批准后才创建项目契约、记录关键帧批准并进入逐镜头费用闸门。
+- 当前费用/网络证据：内建 `imagegen` 累计生成 13 张静态图（8 张当前素材/关键帧，5 张被修订稿取代）；H3 创建请求 0；ComfyUI queue 0；视频生成 0。
 - 阶段 B 候选哈希：
   - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
   - `AGLO_LOC-greenhouse_v01_plate-wide.png`：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
+- 阶段 B 已批准基础素材（用户于 2026-08-23 明确回复“批准”）：上述角色 v02 与场景 v01 哈希。
+- 当前关键帧候选哈希：
+  - SH01 v03 first：`ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea`
+  - SH01 v03 last：`1c791b03f97b5db096edb700903ed37c0d894f6abb9103ecb925d2d01ea2b774`
+  - SH02 v01 first：`5dd6b157a2cd1c7eed18214ae2f423c410973b0e92eb63c2f020b12e55e432fc`
+  - SH02 v01 last：`59c1dab3ea2c00904f18601cac6bb27236f1a8f30af792539a4b8e3affce3368`
+  - SH03 v02 first：`c65c181e1964583060073e280de01ba47f805791346569f3e3dd98d0daf070a1`
+  - SH03 v02 last：`2e663afb6da557c391ec45db00a5e500f2981901428a3a1a54587caca6dbdde9`
 
 ## WI-007 — 已批准图片的 I2V / R2V 无费用纵向切片
 

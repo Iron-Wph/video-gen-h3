@@ -1,7 +1,7 @@
 # 《余光》阶段 B 静态素材候选
 
 > 生成方式：Codex 内建 `imagegen`；不依赖 OpenAI API key。
-> 状态：候选图待用户批准；下列 SHA-256 尚未写入项目批准记录。
+> 状态：角色 v02 与场景 v01 已由用户于 2026-08-23 批准；批准只绑定下列 SHA-256。
 > H3 创建请求：0；ComfyUI queue：0；视频生成：0。
 
 ## 1. M-7 角色主参考
@@ -68,9 +68,13 @@ Constraints: empty room, exactly one pot, one stem, one closed bud; pot remains 
 Avoid: robot, human, animal, second pot, second flower, open blossom, battery, golden light, ceiling lamps, neon, direct orange sunrise, mirror chrome, large cable bundles, futuristic holograms, city signage, rendered text, numbers, logos, watermark, frame border.
 ```
 
-## 3. 批准语义
+## 3. 批准记录与语义
+
+- 2026-08-23：用户在看到角色 v02 与场景 v01 的绝对路径预览及 SHA-256 后明确回复“批准”。
+- 已批准角色 SHA-256：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
+- 已批准场景 SHA-256：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
 
 - 批准角色图：只锁定角色候选文件及其 SHA-256。
 - 批准场景图：只锁定场景候选文件及其 SHA-256。
-- 两张均批准后，才进入三个镜头首/尾帧的生成；关键帧仍需另行逐组批准。
+- 两张已批准，现已生成三个镜头首/尾帧候选；关键帧仍需另行逐组批准。
 - 本阶段的任何批准都不授权 ComfyUI 排队或 MiniMax H3 视频费用。
