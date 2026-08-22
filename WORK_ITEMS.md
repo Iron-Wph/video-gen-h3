@@ -4,13 +4,16 @@
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
-- 状态：阶段 A 待用户批准。
+- 状态：阶段 A 已批准；阶段 B 的角色/场景候选图待用户批准。
 - 目标：用一个 15 秒、3 镜头的原创科幻寓言，完整演练“Codex 剧本→角色/场景图→首尾帧→逐镜头批准→本地成片”。
 - 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-003`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
-- 当前输出：`projects/afterglow-garden/director-plan.md`，包含剧情核心、beat sheet、director's book、continuity bible、三镜头计划、关键帧清单和风险降级策略。
+- 当前输出：`projects/afterglow-garden/director-plan.md`；`projects/afterglow-garden/asset-prompts.md`；M-7 角色主参考与无角色温室场景图各 1 张候选。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：用户批准阶段 A 后，生成 M-7 角色主参考和无角色温室场景图，以绝对路径展示并等待素材批准。
-- 当前费用/网络证据：H3 创建请求 0；ComfyUI queue 0；本阶段未生成媒体。
+- 下一证据：用户分别审阅并批准角色图和场景图当前哈希；批准后才生成三个镜头的首/尾关键帧候选。
+- 当前费用/网络证据：内建 `imagegen` 生成 3 张静态图（2 张当前候选，1 张已被 v02 取代）；H3 创建请求 0；ComfyUI queue 0；视频生成 0。
+- 阶段 B 候选哈希：
+  - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
+  - `AGLO_LOC-greenhouse_v01_plate-wide.png`：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
 
 ## WI-007 — 已批准图片的 I2V / R2V 无费用纵向切片
 
