@@ -2,7 +2,7 @@
 
 > 生成方式：Codex 内建 `imagegen`，seed 不可用，记录为 `null`。
 > 输入锁：`AGLO_CHAR-m7_v02_ref-body` 与 `AGLO_LOC-greenhouse_v01_plate-wide` 已批准。
-> 状态：用户于 2026-08-23 回复“都批准”；六张当前关键帧已按 asset_id + SHA-256 绑定批准。
+> 状态：五张未变关键帧继续按 asset_id + SHA-256 绑定批准；SH01 新尾帧 v04 为本轮调整候选，等待用户目视批准。
 > H3 创建请求：0；ComfyUI queue：0；视频生成：0。
 
 ## 公共不可变字符串
@@ -20,7 +20,7 @@ LIGHT_INVARIANT: 日出前蓝灰天光穿过破损玻璃顶，大面积、柔和
 | role | file | SHA-256 |
 |---|---|---|
 | first | `assets/candidates/AGLO_SC01_SH01_v03_kf-first.png` | `ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea` |
-| last | `assets/candidates/AGLO_SC01_SH01_v03_kf-last.png` | `1c791b03f97b5db096edb700903ed37c0d894f6abb9103ecb925d2d01ea2b774` |
+| last | `assets/candidates/AGLO_SC01_SH01_v04_kf-last.png` | `b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776` |
 
 ### 首帧最终有效提示词
 
@@ -30,13 +30,13 @@ AGLO_SC01_SH01 kf-first. Wide shot, eye level, camera height 80 cm, 35mm equival
 
 修订链：v01 生成构图；v02 只把两手改为恰好三指；v03 只把三角凹痕从画面左侧移到批准角色图的画面右侧。
 
-### 尾帧最终有效提示词
+### 尾帧 v04 调整提示词
 
 ```text
-Derive from SH01 v03 first; do not regenerate the world. Keep M-7, pot, bud, greenhouse, camera, light and grain unchanged. Complete only the connected right-arm endpoint: one normal upper arm, one elbow, one normal forearm and one wrist; no telescoping segment or duplicate joint. The same three-finger hand carries the same cell toward screen-left/down and stops with the cell just above the cracked soil near the stem without touching it. The cell remains the only warm source; the chest stays black. Hold head, dent, left arm, kneeling pose, bag, pot chip, soil cracks and closed bud unchanged. No extra joint, finger, limb, cell, light, text or watermark.
+Use SH01 v03 last as the edit target and SH02 v01 first only as the endpoint-state reference. Keep the SH01 wide camera, 35mm perspective, greenhouse, pot, closed bud, kneeling M-7, head, dent, chest, left arm, legs, bag, palette and grain unchanged. Change only the connected right-arm endpoint and cell state: the same cell is half-buried vertically beside the same stem; the same natural arm has one upper arm, one elbow, one forearm, one wrist and exactly three fingers; those fingers have released the cell and hover open about 2cm above it. The chest is black and the only golden light comes from beneath the soil. No reframing, duplicate limb/joint/cell, telescoping arm, extra finger, second warm light, open flower, text or watermark.
 ```
 
-修订链：v03a 完成电芯终点但右臂伸缩；当前 v03 last 只把右臂修回单上臂/单肘/单前臂结构。当前剩余 Amber 风险是首尾帧之间的右臂跨度较大，需在视频费用批准前再次提示。
+修订链：v03a 完成电芯终点但右臂伸缩；v03 last 修回单上臂/单肘/单前臂；v04 在保持远景和单臂结构的同时，把电芯、右手和暖光改为与 SH02 首帧相同的已释放半埋状态。v04 等待用户批准，旧 v03 批准不自动继承。
 
 ## SH02 · 承担
 
@@ -84,8 +84,8 @@ Derive from SH03 v02 first; do not regenerate M-7, the pot or greenhouse. Change
 
 ## 静态 PRE-QC 摘要
 
-- SH01：故事、左右关系、三指、凹痕、空胸腔、唯一暖光通过；右臂跨度为已知 Amber 风险，不能静默提交视频。
+- SH01 v04：远景、左右关系、三指、凹痕、空胸腔、唯一暖光和单臂结构通过；电芯半埋、右手悬停、暖光位于土下，与 SH02 首帧的状态轴一致。首尾帧仍包含一次完整“放置并释放”动作，保留 Amber 风险，不能静默提交视频。
 - SH02：首帧三指可数；尾帧手部完全清框；电芯/土壤/盆沿缺口/光源一致，通过。
 - SH03：M-7 身份与坐姿一致；首帧土下暖光、尾帧五瓣花心暖光；胸腔始终全暗，通过。
 - 三组均为 1672×941 PNG，接近原生 16:9，高于 768P 输入需求；无文字、水印、人类、第二机器人、第二花盆或第二电芯。
-- 六张当前 SHA-256 已写入 `project.yaml`，并由 `approvals.jsonl` 的 `EVT:asset_approved` 事件绑定；任一文件变化都会使旧批准失效。静态批准仍不授权任何 H3 请求。
+- 六张当前 SHA-256 已写入 `project.yaml`；其中 SH01 v04 的新哈希尚无 `EVT:asset_approved`，旧 v03 批准已按设计失效。静态批准仍不授权任何 H3 请求。

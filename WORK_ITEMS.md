@@ -4,13 +4,13 @@
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
-- 状态：阶段 A/B/C 已批准；用户已拒绝 SH01＋SH02 的硬切预览，并批准零费用 SH01 FLF 修复方案；端点复核发现 SH01a 尾帧与 SH02 首帧仍省略“入土”动作，付费生成暂缓，SH03 未获费用批准。
+- 状态：阶段 A/B/C 已批准；SH01 v04 新尾帧已完成零费用调整并与 SH02 首帧对齐“半埋电芯＋悬停三指＋土下暖光”状态，等待用户目视批准；付费生成仍暂缓，SH03 未获费用批准。
 - 目标：用一个 15 秒、3 镜头的原创科幻寓言，完整演练“Codex 剧本→角色/场景图→首尾帧→逐镜头批准→本地成片”。
-- 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-003`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
-- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；SH01/SH02 视频 v01 各一条；SH01＋SH02 本地硬切预览一条。
+- 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-004`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
+- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；SH01/SH02 视频 v01 各一条；SH01＋SH02 本地硬切预览一条；SH01b v04 尾帧→SH02 首帧静态硬切证明一条。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：`SC01_SH01a` FLF 脚本已完成零费用物化与校验；下一步先解决 SH01a 尾帧与 SH02 首帧的静态端点差异，再展示 5 秒 / 768P 费用闸门，未获新批准前不提交。
-- 当前费用/网络证据：内建 `imagegen` 累计生成 13 张静态图（8 张当前素材/关键帧，5 张被修订稿取代）；H3 创建请求 2；ComfyUI queue 2；成功视频 2；自动重试 0。
+- 下一证据：用户审看 SH01 v04 新尾帧和 4 秒静态硬切预演；批准新哈希后物化版本化替代镜头 `SC01_SH01b`，再展示 5 秒 / 768P 费用闸门，未获新批准前不提交。
+- 当前费用/网络证据：内建 `imagegen` 累计生成 14 张静态图（8 张当前素材/关键帧，6 张被修订稿取代）；H3 创建请求 2；ComfyUI queue 2；成功视频 2；自动重试 0。
 - 阶段 B 候选哈希：
   - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
   - `AGLO_LOC-greenhouse_v01_plate-wide.png`：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
@@ -22,6 +22,8 @@
   - SH02 v01 last：`59c1dab3ea2c00904f18601cac6bb27236f1a8f30af792539a4b8e3affce3368`
   - SH03 v02 first：`c65c181e1964583060073e280de01ba47f805791346569f3e3dd98d0daf070a1`
   - SH03 v02 last：`2e663afb6da557c391ec45db00a5e500f2981901428a3a1a54587caca6dbdde9`
+- 当前替代候选：SH01 v04 last `b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776`；尚未批准，旧 v03 last 批准不继承。
+- SH01b v04 调整测试（2026-08-24）：4 秒/24fps/96 帧本地静态硬切证明 SHA-256 `b635c0cb59e9c2622e33d7c16b1ca504c40d9147e663bbe6e849b825af77ebed`；项目校验退出 0，状态为 `needs_keyframe_approval`；fake+confirm 退出 27 且 H3/queue/run 均为 0；完整测试 `83 passed`，Ruff、design-doc lint、`git diff --check` 全绿。
 - 阶段 C 零费用证据（2026-08-23）：
   - `project validate` 通过：15 秒、3 镜头、每镜头 5 秒，项目 schema 有效。
   - `approvals.jsonl` 由 CLI 写入 6 条 `EVT:asset_approved`，逐条绑定上述 asset_id + SHA-256。
@@ -83,17 +85,18 @@
 
 - 状态：已完成
 - 目标：让 Codex 写出的 `project.yaml` 可机械校验、逐镜头物化，并能把已验证项目安全保存/实例化为模板。
-- 关联设计：`REQ-PROJECT-001`、`REQ-PROJECT-003`、`REQ-TEMPLATE-001/002`；`API-PROJECT-001`、`API-TEMPLATE-001`；`ADR-007`、`ADR-011`。
+- 关联设计：`REQ-PROJECT-001`、`REQ-PROJECT-003/004`、`REQ-TEMPLATE-001/002`；`API-PROJECT-001`、`API-TEMPLATE-001`；`ADR-007`、`ADR-011`。
 - 输入：项目元数据、continuity bible、asset registry、shots 与当前素材哈希。
 - 输出：`contracts/video-project.schema.json`；项目 validator/materializer；`approvals.jsonl`；template save/instantiate CLI。
 - 依赖：WI-008；v0.4 设计批准。
 - 明确不做：Jinja/Python 模板求值、复制 runs/outputs/批准、调用 LLM API。
-- 验收条件：人脸镜头无当前哈希批准时 0 queue；模板实例化只重写三项元数据且不继承权限/运行；所有物化脚本再次通过单镜头 schema。
+- 验收条件：任何实际传入图片无当前哈希批准时 0 queue；模板实例化只重写三项元数据且不继承权限/运行；所有物化脚本再次通过单镜头 schema。
 - 完成证据（2026-08-21）：
   - 新增 `contracts/video-project.schema.json`：项目元数据、continuity、asset registry、beat/pivot 镜头字段、cut/generation 时长、景别/机位/动作/首尾状态与 assembly 设置均可机械校验。
   - 项目语义校验覆盖资产/镜头 ID 唯一、cut 总时长目标 ±1s、trim 边界、最后镜头 end、引用 kind/slot 匹配、T2V 无脸例外及关键帧必须真实绑定。
   - `project materialize` 只物化一个 shot，把引用资产按哈希复制为自包含目录，并再次通过单镜头 schema；不同内容拒绝覆盖。
   - `asset approve --confirm` 追加记录 `EVT:asset_approved`，批准绑定 asset_id+SHA-256；素材和项目哈希更新后旧批准失效。
+  - 2026-08-24 回归补强：FLF 首帧与尾帧、多参考图全部逐一检查当前哈希批准；CLI 在物化前先执行守卫。`SC01_SH01b` v04 尾帧未批准的 fake+confirm 测试退出 27，`/errors/keyframe-approval-required`，run/queue/H3 创建均为 0。
   - template save/instantiate 只复制 project.yaml 与声明资产，实例化只重写 project_id/title/source_idea；approvals、runs、outputs、`.env` 均不复制。
   - 完整测试 `64 passed`；ruff lint 全绿。
 
