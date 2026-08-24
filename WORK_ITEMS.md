@@ -25,6 +25,7 @@
 - 当前替代素材：SH01 v04 last `b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776`；已于 2026-08-24 获用户目视批准并写入审批日志，旧 v03 last 批准不继承。
 - SH01b v04 调整测试（2026-08-24）：4 秒/24fps/96 帧本地静态硬切证明 SHA-256 `b635c0cb59e9c2622e33d7c16b1ca504c40d9147e663bbe6e849b825af77ebed`；项目校验退出 0，状态为 `needs_keyframe_approval`；fake+confirm 退出 27 且 H3/queue/run 均为 0；完整测试 `83 passed`，Ruff、design-doc lint、`git diff --check` 全绿。
 - SH01b→真实 SH02 动态预演（2026-08-24）：1 秒 v04 尾帧保持＋现有 SH02 前 5 秒，输出 6.0 秒/144 帧/无音轨，SHA-256 `053ebc17a9101011066a24c59b77b5e681f9613c7f9ab3fe2ee05806659efd4f`；实际 SH02 第 1 帧保持半埋电芯、三指悬停与土下暖光，局部 Gate 3 的 Q1/Q3/Q6 为 5/5、Q4 为 4/5；H3/queue/run 新增均为 0。
+- SH01b 物化后 fake 全链路预检（2026-08-24）：首尾帧顺序、两张当前哈希、5 秒、768P 和 `first_last_frame` 均通过；fake 不连接 ComfyUI/H3，临时记录已移出生产 run 发现目录，真实项目保持 `awaiting_approval`、`run_id: null`。
 - 阶段 C 零费用证据（2026-08-23）：
   - `project validate` 通过：15 秒、3 镜头、每镜头 5 秒，项目 schema 有效。
   - `approvals.jsonl` 由 CLI 写入 6 条 `EVT:asset_approved`，逐条绑定上述 asset_id + SHA-256。

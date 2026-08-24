@@ -1,0 +1,32 @@
+{
+  "checked_at": "2026-08-24T14:09:29Z",
+  "project_id": "afterglow-garden",
+  "shot_id": "SC01_SH01b",
+  "check_type": "isolated_fake_render",
+  "adapter": "FakeComfyAdapter",
+  "generation_mode": "first_last_frame",
+  "duration_seconds": 5,
+  "resolution": "768P",
+  "script_sha256": "821bc81765e6b6543cc03aec980247bfcf377c264bd2a1d96db789c365b2c3e7",
+  "reference_images": [
+    {
+      "order": 1,
+      "role": "first_frame",
+      "sha256": "ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea"
+    },
+    {
+      "order": 2,
+      "role": "last_frame",
+      "sha256": "b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776"
+    }
+  ],
+  "fake_run_id": "9a1a1789-5a94-4d21-a0bf-b46060652eb8",
+  "fake_record_sha256": "97efe8cb3b94694bb70f4e9ae1710cc0e253a4085eff362f7b63ad4c535afa3b",
+  "result": "succeeded",
+  "external_network": false,
+  "comfyui_prompt_submissions": 0,
+  "h3_create_requests": 0,
+  "production_run_retained": false,
+  "production_project_status_after_cleanup": "awaiting_approval",
+  "notes": "The fake adapter produced a 31-byte marker only. Its local run record was moved out of production run discovery after verification so it cannot be mistaken for a generated clip."
+}
