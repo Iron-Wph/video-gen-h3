@@ -9,7 +9,7 @@
 - 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-004`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
 - 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；SH01/SH02 视频 v01 各一条；SH01＋SH02 本地硬切预览一条；SH01b v04 尾帧→SH02 首帧静态硬切证明一条。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：用户审看 SH01 v04 新尾帧、4 秒静态硬切预演及 6 秒“新版尾帧→真实 SH02 运动”预演；批准新哈希后物化版本化替代镜头 `SC01_SH01b`，再展示 5 秒 / 768P 费用闸门，未获新批准前不提交。
+- 下一证据：SH01 v04 新尾帧已获用户目视批准并绑定当前哈希，版本化替代镜头 `SC01_SH01b` 已物化；当前展示 5 秒 / 768P 费用闸门，未获该镜头单独费用批准前不提交。
 - 当前费用/网络证据：内建 `imagegen` 累计生成 14 张静态图（8 张当前素材/关键帧，6 张被修订稿取代）；H3 创建请求 2；ComfyUI queue 2；成功视频 2；自动重试 0。
 - 阶段 B 候选哈希：
   - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
@@ -22,7 +22,7 @@
   - SH02 v01 last：`59c1dab3ea2c00904f18601cac6bb27236f1a8f30af792539a4b8e3affce3368`
   - SH03 v02 first：`c65c181e1964583060073e280de01ba47f805791346569f3e3dd98d0daf070a1`
   - SH03 v02 last：`2e663afb6da557c391ec45db00a5e500f2981901428a3a1a54587caca6dbdde9`
-- 当前替代候选：SH01 v04 last `b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776`；尚未批准，旧 v03 last 批准不继承。
+- 当前替代素材：SH01 v04 last `b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776`；已于 2026-08-24 获用户目视批准并写入审批日志，旧 v03 last 批准不继承。
 - SH01b v04 调整测试（2026-08-24）：4 秒/24fps/96 帧本地静态硬切证明 SHA-256 `b635c0cb59e9c2622e33d7c16b1ca504c40d9147e663bbe6e849b825af77ebed`；项目校验退出 0，状态为 `needs_keyframe_approval`；fake+confirm 退出 27 且 H3/queue/run 均为 0；完整测试 `83 passed`，Ruff、design-doc lint、`git diff --check` 全绿。
 - SH01b→真实 SH02 动态预演（2026-08-24）：1 秒 v04 尾帧保持＋现有 SH02 前 5 秒，输出 6.0 秒/144 帧/无音轨，SHA-256 `053ebc17a9101011066a24c59b77b5e681f9613c7f9ab3fe2ee05806659efd4f`；实际 SH02 第 1 帧保持半埋电芯、三指悬停与土下暖光，局部 Gate 3 的 Q1/Q3/Q6 为 5/5、Q4 为 4/5；H3/queue/run 新增均为 0。
 - 阶段 C 零费用证据（2026-08-23）：

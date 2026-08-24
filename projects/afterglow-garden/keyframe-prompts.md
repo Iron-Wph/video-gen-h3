@@ -2,7 +2,7 @@
 
 > 生成方式：Codex 内建 `imagegen`，seed 不可用，记录为 `null`。
 > 输入锁：`AGLO_CHAR-m7_v02_ref-body` 与 `AGLO_LOC-greenhouse_v01_plate-wide` 已批准。
-> 状态：五张未变关键帧继续按 asset_id + SHA-256 绑定批准；SH01 新尾帧 v04 为本轮调整候选，等待用户目视批准。
+> 状态：六张当前关键帧均已按 asset_id + SHA-256 绑定批准；SH01 新尾帧 v04 于 2026-08-24 获用户目视批准，素材批准不等于视频费用批准。
 > H3 创建请求：0；ComfyUI queue：0；视频生成：0。
 
 ## 公共不可变字符串
@@ -36,7 +36,7 @@ AGLO_SC01_SH01 kf-first. Wide shot, eye level, camera height 80 cm, 35mm equival
 Use SH01 v03 last as the edit target and SH02 v01 first only as the endpoint-state reference. Keep the SH01 wide camera, 35mm perspective, greenhouse, pot, closed bud, kneeling M-7, head, dent, chest, left arm, legs, bag, palette and grain unchanged. Change only the connected right-arm endpoint and cell state: the same cell is half-buried vertically beside the same stem; the same natural arm has one upper arm, one elbow, one forearm, one wrist and exactly three fingers; those fingers have released the cell and hover open about 2cm above it. The chest is black and the only golden light comes from beneath the soil. No reframing, duplicate limb/joint/cell, telescoping arm, extra finger, second warm light, open flower, text or watermark.
 ```
 
-修订链：v03a 完成电芯终点但右臂伸缩；v03 last 修回单上臂/单肘/单前臂；v04 在保持远景和单臂结构的同时，把电芯、右手和暖光改为与 SH02 首帧相同的已释放半埋状态。v04 等待用户批准，旧 v03 批准不自动继承。
+修订链：v03a 完成电芯终点但右臂伸缩；v03 last 修回单上臂/单肘/单前臂；v04 在保持远景和单臂结构的同时，把电芯、右手和暖光改为与 SH02 首帧相同的已释放半埋状态。v04 已获用户批准，旧 v03 批准未被继承。
 
 ## SH02 · 承担
 
@@ -88,4 +88,4 @@ Derive from SH03 v02 first; do not regenerate M-7, the pot or greenhouse. Change
 - SH02：首帧三指可数；尾帧手部完全清框；电芯/土壤/盆沿缺口/光源一致，通过。
 - SH03：M-7 身份与坐姿一致；首帧土下暖光、尾帧五瓣花心暖光；胸腔始终全暗，通过。
 - 三组均为 1672×941 PNG，接近原生 16:9，高于 768P 输入需求；无文字、水印、人类、第二机器人、第二花盆或第二电芯。
-- 六张当前 SHA-256 已写入 `project.yaml`；其中 SH01 v04 的新哈希尚无 `EVT:asset_approved`，旧 v03 批准已按设计失效。静态批准仍不授权任何 H3 请求。
+- 六张当前 SHA-256 已写入 `project.yaml`；SH01 v04 的新哈希已有独立 `EVT:asset_approved`，旧 v03 批准已按设计失效。静态批准仍不授权任何 H3 请求。
