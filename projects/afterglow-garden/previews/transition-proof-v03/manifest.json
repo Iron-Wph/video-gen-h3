@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "purpose": "Zero-cost visual transition proof from the adjusted SH01b last frame into the existing SH02 motion clip.",
+  "sources": [
+    {
+      "role": "sh01b_last_frame_hold",
+      "path": "../../assets/candidates/AGLO_SC01_SH01_v04_kf-last.png",
+      "sha256": "b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776",
+      "duration_seconds": 1.0,
+      "frame_count": 24
+    },
+    {
+      "role": "existing_sh02_motion",
+      "path": "../../runs/1eb1524e-4dc7-4a67-b8d5-6d2ebb946526/sc01_sh02.mp4",
+      "sha256": "69d0d0c35b30125e1499f6e007bc64fa18d4e93edacda0a6ed490b263e7b5e9c",
+      "trim_in_seconds": 0.0,
+      "duration_seconds": 5.0,
+      "frame_count": 120
+    }
+  ],
+  "output": {
+    "path": "sh01b-tail-1s_sh02-motion-5s.mp4",
+    "sha256": "053ebc17a9101011066a24c59b77b5e681f9613c7f9ab3fe2ee05806659efd4f",
+    "duration_seconds": 6.0,
+    "width": 1344,
+    "height": 768,
+    "fps": 24,
+    "frame_count": 144,
+    "video_codec": "H.264",
+    "audio": false,
+    "transition_frame": 24
+  },
+  "network": {
+    "comfyui_queue": 0,
+    "h3_create_requests": 0
+  }
+}
