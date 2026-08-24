@@ -4,13 +4,13 @@
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
-- 状态：阶段 A/B/C 已批准；六张关键帧已绑定当前哈希，项目契约已建立，等待 SC01_SH01 单镜头费用批准。
+- 状态：阶段 A/B/C 已批准；SC01_SH01 已获单次费用批准并生成成功，当前等待用户接受该镜头或批准修复；SH02/SH03 未获费用批准。
 - 目标：用一个 15 秒、3 镜头的原创科幻寓言，完整演练“Codex 剧本→角色/场景图→首尾帧→逐镜头批准→本地成片”。
 - 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-003`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
-- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组。
+- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；SH01 视频 v01 一条。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：只展示 SC01_SH01 的模式、引用顺序、提示词与风险，等待该镜头单独费用批准；未批准前不提交 ComfyUI workflow。
-- 当前费用/网络证据：内建 `imagegen` 累计生成 13 张静态图（8 张当前素材/关键帧，5 张被修订稿取代）；H3 创建请求 0；ComfyUI queue 0；视频生成 0。
+- 下一证据：由用户审看 SH01 v01。若接受，才进入 SH02 单独费用批准；若要求修复，先把 SH01 切换为批准首尾帧 FLF，再单独批准一次费用。两条路径都不自动提交。
+- 当前费用/网络证据：内建 `imagegen` 累计生成 13 张静态图（8 张当前素材/关键帧，5 张被修订稿取代）；H3 创建请求 1；ComfyUI queue 1；成功视频 1；自动重试 0。
 - 阶段 B 候选哈希：
   - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
   - `AGLO_LOC-greenhouse_v01_plate-wide.png`：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
@@ -28,6 +28,11 @@
   - SH01/SH02/SH03 均已物化并再次通过单镜头 schema；SH01 的 R2V 引用顺序为 Image 1=M-7 角色参考、Image 2=SH01 批准首帧；SH02/SH03 为批准首尾帧 FLF。
   - 未带 `--confirm-cost` 的 SH01 fake 反向测试退出码 3、错误 `/errors/cost-confirmation-required`，`prompt_id=null`，只保留本地 `prepared` 审计记录，未提交 workflow。
   - 完整测试 `81 passed`；Ruff lint/format 与 `git diff --check` 通过；H3 创建请求 0、ComfyUI queue 0、视频生成 0。
+- SH01 付费生成证据（2026-08-24）：
+  - 用户回复“批准”被绑定为 SC01_SH01 一次提交；`EVT:shot_cost_approved` 记录 5 秒 / 768P。
+  - run `ef5b11f1-0ccc-4f0a-9546-2ab293b7ffb5`、prompt `1d92805b-150b-453c-9830-9f17e8218cd9` 成功；耗时 88.184545 秒，无重试。
+  - MP4 SHA-256 `02661dce84b8fbdefaf968be891d5419f441a308d4c52d3e622015556055a768`；1344×768、24fps、124 帧、5.1667 秒、1 条音轨。
+  - Gate 2 抽帧 QC 为 84/100：身份、机位、光线、单一电芯和手臂结构通过；电芯提前停在花盆右上方，未到计划的土壤上方约 5 厘米，因此等待用户接受跳切省略或选择 FLF 修复。
 
 ## WI-007 — 已批准图片的 I2V / R2V 无费用纵向切片
 
