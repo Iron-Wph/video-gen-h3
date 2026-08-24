@@ -4,11 +4,11 @@
 
 | 字段 | 值 |
 | --- | --- |
-| 状态 | 已批准（v0.4 多镜头制作扩展） |
+| 状态 | 已批准（v0.4 多镜头制作扩展；v0.4.4 将既有逐图片批准流程机械化） |
 | 项目画像 | 个人工具（单人使用与维护，无对外用户、无值守运营） |
 | Owner | Wph |
 | 评审人 | Wph |
-| 最后更新 | 2026-08-21 |
+| 最后更新 | 2026-08-24 |
 | 关联 | 上游 `meta-sota/ComfyUI-MiniMaxH3-API@0d1c72b` · 分支 `codex/mvp-t2v` · 契约 `contracts/video-script.schema.json` / `contracts/video-project.schema.json` |
 
 变更记录：
@@ -23,6 +23,7 @@
 | 2026-08-21 | v0.4.1 | WI-008 实现确认视频/音频 purpose 枚举及真实 H3 role；无费用契约捕获通过 | Codex |
 | 2026-08-21 | v0.4.2 | WI-009–WI-012 实现多镜头项目、模板、逐镜头批准、本地成片与零费用纵向演练 | Codex |
 | 2026-08-21 | v0.4.3 | 规格复核补强项目脚本费用闸门、pivot、FLF 首帧批准、媒体边界/恢复清理及真实上传证据 | Codex |
+| 2026-08-24 | v0.4.4 | 新增 `REQ-PROJECT-004`：首帧/尾帧/多参考图均按当前哈希批准；CLI 在物化前执行守卫，避免旧素材先触发覆盖错误 | Codex |
 
 ## 2. 背景 / 目标 / 非目标
 
@@ -92,6 +93,7 @@
 | `REQ-PROJECT-001` | Codex 必须能从创意写出项目清单、节拍、连续性 bible 与有序镜头计划；CLI 不调用任何 LLM | Codex 自主编排 | P0 |
 | `REQ-PROJECT-002` | 拆镜必须以叙事 beat/pivot、动作复杂度和连续性为边界；每镜头生成时长 5–15s、一个主要动作、一种摄影机行为，并记录 start/end state | 可生成的长视频计划 | P0 |
 | `REQ-PROJECT-003` | 有可辨认人脸的镜头必须绑定已批准关键帧；环境/无脸插入镜头可显式标为 T2V 例外；素材哈希变化使批准失效 | 关键帧硬闸门 | P0 |
+| `REQ-PROJECT-004` | 非 T2V 镜头实际传入的每一张图片（首帧、尾帧、多参考图）都必须有当前 asset_id+SHA-256 批准；纯 T2V 无图片例外；任一素材哈希变化使该批准失效（无对外 API，见逐镜头时序的图片批准守卫） | 所有图片输入均经人工确认 | P0 |
 | `REQ-COST-001` | `render-shot` 每次只接受一个 shot_id，只有该次命令的 `--confirm-cost` 才授权一个非幂等 H3 创建请求；下一镜头必须重新批准（无对外 API，见逐镜头时序） | 逐镜头成本安全 | P0 |
 | `REQ-COST-002` | 镜头成功、失败或超时后均不得自动提交下一镜头；`project next` 只展示下一候选及参数（无对外 API，见逐镜头时序） | 禁止隐式批量付费 | P0 |
 | `REQ-TEMPLATE-001` | 用户可将项目保存为本地模板并实例化新项目；模板必须排除 runs、outputs、批准记录、`.env` 和任何凭证 | 工作流复用 | P1 |
@@ -330,7 +332,7 @@ erDiagram
 | 生成时长 | `generation_duration_seconds` | 投影为 `duration_seconds` | integer | 镜头是 | 5–15；不是机械的成片切块长度 | 秒 | 否 |
 | 镜头功能 | `story_function` | 同名 | string | 镜头是 | 1–240 字符；禁止只写“好看” | 字符 | 否 |
 | 首尾状态 | `start_state`/`end_state` | 同名 | string | 镜头是 | 各 1–500 字符；相邻镜头由 continuity 校验 | 字符 | 可能，依内容而定 |
-| 素材批准 | `asset_id/path/sha256` | `approvals.jsonl` | object | 人脸镜头是 | reviewer=`Wph`；只对该哈希有效；不得编码为可复用布尔值 | — | 否 |
+| 素材批准 | `asset_id/path/sha256` | `approvals.jsonl` | object | 实际传入图片是 | reviewer=`Wph`；首帧/尾帧/多参考图逐一批准且只对该哈希有效；不得编码为可复用布尔值 | — | 否 |
 | 裁剪点 | `trim_in_seconds`/`trim_out_seconds` | assembly manifest | number | 成片镜头是 | `0≤in<out≤源时长` | 秒 0.001 | 否 |
 | 项目派生状态 | 不入 YAML | 运行时投影 | enum | 否 | `draft`/`awaiting_approval`/`in_progress`/`ready_to_assemble`/`succeeded`；只由镜头与成片状态计算 | — | 否 |
 | 拼接状态 | `status` | assembly run JSON | enum | 是 | `pending`/`running`/`succeeded`/`failed` | — | 否 |
@@ -472,13 +474,13 @@ sequenceDiagram
   Codex->>CLI: 写 project.yaml、continuity、逐镜头脚本
   CLI-->>User: validate/plan 报告镜头功能、景别、动作、cut/generation 时长
   loop 每一个 shot_id，严格串行
-    Codex->>CLI: 物化当前镜头并展示已批准素材哈希
+    Codex->>CLI: 检查当前镜头所有图片批准并展示素材哈希
     CLI-->>User: 展示当前镜头 prompt、引用顺序、规格与成本风险
     alt 未收到该镜头明确批准
       CLI-->>User: awaiting_approval；H3 创建请求=0
     else 用户只批准当前镜头
       User->>CLI: render-shot project.yaml shot_id --confirm-cost
-      CLI->>CLI: 校验关键帧批准、媒体、密钥、全局锁
+      CLI->>CLI: 先校验所有图片当前哈希批准 (REQ-PROJECT-004)，再物化并校验媒体、密钥、全局锁
       CLI->>Comfy: 只提交当前镜头工作流
       Comfy->>H3: 恰好一个创建请求
       H3-->>CLI: 经 Comfy 返回该镜头结果
@@ -740,8 +742,14 @@ ComfyUI 节点自身的 H3 轮询属外部依赖实现，不是本 CLI 的独立
   And cut 时长之和与目标时长误差不超过 1s
   And 拆分点落在已声明 beat/pivot 而不是简单每 15s
 
-场景: 有脸镜头没有当前哈希关键帧批准不得生成 (REQ-PROJECT-003)
+场景: 有脸镜头没有当前哈希身份关键帧批准不得生成 (REQ-PROJECT-003)
   Given 镜头包含可辨认人脸且其 first frame 尚未批准或批准后文件已变化
+  When 运行 render-shot
+  Then 返回 /errors/keyframe-approval-required
+  And ComfyUI queue 与 H3 创建请求次数均为 0
+
+场景: 实际传入图片没有当前哈希批准不得生成 (REQ-PROJECT-004)
+  Given FLF 或 R2V 镜头的任一 first frame、last frame 或 reference image 尚未批准或批准后文件已变化
   When 运行 render-shot
   Then 返回 /errors/keyframe-approval-required
   And ComfyUI queue 与 H3 创建请求次数均为 0

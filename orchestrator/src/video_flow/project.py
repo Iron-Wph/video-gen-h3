@@ -240,22 +240,27 @@ def approve_asset(project_path: Path, asset_id: str, *, reviewer: str = "Wph") -
 
 
 def require_shot_keyframe_approval(project_path: Path, shot: dict[str, Any]) -> None:
-    if not shot["has_legible_face"]:
-        return
-    asset_id = shot["keyframe_asset_id"]
     project = load_project(project_path)
-    asset = next(item for item in project["assets"] if item["asset_id"] == asset_id)
+    assets = {item["asset_id"]: item for item in project["assets"]}
+    required = [
+        assets[asset_id]
+        for asset_id in _render_asset_ids(shot["render"])
+        if assets[asset_id]["kind"] == "image"
+    ]
+    if not required:
+        return
     approvals = _read_approvals(project_path.resolve().parent / "approvals.jsonl")
-    if not any(
-        item.get("event") == "EVT:asset_approved"
-        and item.get("asset_id") == asset_id
-        and item.get("sha256") == asset["sha256"]
-        for item in approvals
-    ):
-        raise keyframe_approval_required(
-            f"Shot {shot['shot_id']} requires approval for {asset_id} at SHA-256 "
-            f"{asset['sha256'][:12]}."
-        )
+    for asset in required:
+        if not any(
+            item.get("event") == "EVT:asset_approved"
+            and item.get("asset_id") == asset["asset_id"]
+            and item.get("sha256") == asset["sha256"]
+            for item in approvals
+        ):
+            raise keyframe_approval_required(
+                f"Shot {shot['shot_id']} requires approval for referenced image "
+                f"{asset['asset_id']} at SHA-256 {asset['sha256'][:12]}."
+            )
 
 
 def save_template(project_path: Path, template_id: str, *, repo_root: Path) -> Path:

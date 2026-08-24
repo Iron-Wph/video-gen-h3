@@ -201,6 +201,50 @@ def test_keyframe_approval_is_bound_to_current_hash(tmp_path):
     assert changed_error.value.error_type == "/errors/keyframe-approval-required"
 
 
+def test_first_last_frame_requires_current_approval_for_both_images(tmp_path):
+    project_path = _write_project(tmp_path)
+    last_frame = tmp_path / "assets" / "cat-last.png"
+    last_frame.write_bytes(b"approved-cat-last-frame")
+    raw = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    raw["assets"].append(
+        {
+            "asset_id": "cat-last",
+            "kind": "image",
+            "path": "assets/cat-last.png",
+            "sha256": hashlib.sha256(last_frame.read_bytes()).hexdigest(),
+            "purpose": "composition",
+        }
+    )
+    raw["shots"][0]["render"]["last_frame_asset_id"] = "cat-last"
+    project_path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+    approve_asset(project_path, "cat-keyframe")
+    project = load_project(project_path)
+    with pytest.raises(VideoFlowError) as missing_last:
+        require_shot_keyframe_approval(project_path, project["shots"][0])
+    assert missing_last.value.error_type == "/errors/keyframe-approval-required"
+    assert "cat-last" in missing_last.value.detail
+    assert project_status(project_path, repo_root=tmp_path / "repo")["shots"][0]["status"] == (
+        "needs_keyframe_approval"
+    )
+
+    approve_asset(project_path, "cat-last")
+    require_shot_keyframe_approval(project_path, project["shots"][0])
+    assert project_status(project_path, repo_root=tmp_path / "repo")["shots"][0]["status"] == (
+        "awaiting_approval"
+    )
+
+    last_frame.write_bytes(b"changed-cat-last-frame")
+    raw = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    raw["assets"][1]["sha256"] = hashlib.sha256(last_frame.read_bytes()).hexdigest()
+    project_path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    changed = load_project(project_path)
+    with pytest.raises(VideoFlowError) as changed_last:
+        require_shot_keyframe_approval(project_path, changed["shots"][0])
+    assert changed_last.value.error_type == "/errors/keyframe-approval-required"
+    assert "cat-last" in changed_last.value.detail
+
+
 def test_template_round_trip_excludes_runs_and_approvals(tmp_path):
     source = tmp_path / "source"
     project_path = _write_project(source)

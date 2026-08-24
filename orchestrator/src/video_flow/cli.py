@@ -27,6 +27,7 @@ from .project import (
     next_shot,
     project_status,
     project_summary,
+    require_shot_render_ready,
     save_template,
 )
 from .runtime import setup_runtime, start_runtime, stop_runtime
@@ -206,6 +207,11 @@ def run(argv: Sequence[str] | None = None) -> int:
                 )
                 return 0
             if args.project_action == "render-shot":
+                require_shot_render_ready(
+                    args.project,
+                    args.shot_id,
+                    repo_root=args.repo_root.resolve(),
+                )
                 script_path = materialize_shot(args.project, args.shot_id)
                 review = {"shot_id": args.shot_id, **script_summary(load_script(script_path))}
                 warning = _storage_warning(args.repo_root.resolve())

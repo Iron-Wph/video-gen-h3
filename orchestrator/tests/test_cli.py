@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
 
 import yaml
 
 from video_flow.cli import _storage_warning, run
+from video_flow.project import approve_asset, materialize_shot
 
 
 def _write_t2v_project(tmp_path):
@@ -49,6 +51,43 @@ def _write_t2v_project(tmp_path):
     path = tmp_path / "project.yaml"
     path.write_text(yaml.safe_dump(project, sort_keys=False), encoding="utf-8")
     return path
+
+
+def _write_flf_project(tmp_path):
+    project_path = _write_t2v_project(tmp_path)
+    first = tmp_path / "assets" / "first.png"
+    last = tmp_path / "assets" / "last.png"
+    first.parent.mkdir(parents=True, exist_ok=True)
+    first.write_bytes(b"first-frame-v1")
+    last.write_bytes(b"last-frame-v1")
+    project = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    project["assets"] = [
+        {
+            "asset_id": "first-frame",
+            "kind": "image",
+            "path": "assets/first.png",
+            "sha256": hashlib.sha256(first.read_bytes()).hexdigest(),
+            "purpose": "composition",
+        },
+        {
+            "asset_id": "last-frame",
+            "kind": "image",
+            "path": "assets/last.png",
+            "sha256": hashlib.sha256(last.read_bytes()).hexdigest(),
+            "purpose": "composition",
+        },
+    ]
+    shot = project["shots"][0]
+    shot["has_legible_face"] = True
+    shot["keyframe_asset_id"] = "first-frame"
+    shot["render"] = {
+        "generation_mode": "first_last_frame",
+        "prompt": "Start at the first image and end at the second image.",
+        "first_frame_asset_id": "first-frame",
+        "last_frame_asset_id": "last-frame",
+    }
+    project_path.write_text(yaml.safe_dump(project, sort_keys=False), encoding="utf-8")
+    return project_path
 
 
 def test_validate_command_returns_zero(valid_script_data, write_script, capsys):
@@ -212,3 +251,35 @@ def test_project_next_status_and_render_shot_commands(tmp_path, capsys):
     status_payload = json.loads(capsys.readouterr().out)
     assert status_exit == 0
     assert status_payload["status"] == "ready_to_assemble"
+
+
+def test_render_shot_checks_changed_last_frame_approval_before_materializing(tmp_path, capsys):
+    project_path = _write_flf_project(tmp_path / "creative")
+    materialize_shot(project_path, "SC01_SH01")
+    approve_asset(project_path, "first-frame")
+
+    last = project_path.parent / "assets" / "last.png"
+    last.write_bytes(b"last-frame-v2")
+    project = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    project["assets"][1]["sha256"] = hashlib.sha256(last.read_bytes()).hexdigest()
+    project_path.write_text(yaml.safe_dump(project, sort_keys=False), encoding="utf-8")
+
+    exit_code = run(
+        [
+            "--json",
+            "project",
+            "render-shot",
+            str(project_path),
+            "SC01_SH01",
+            "--fake",
+            "--confirm-cost",
+            "--repo-root",
+            str(tmp_path / "repo"),
+        ]
+    )
+
+    problem = json.loads(capsys.readouterr().err)
+    assert exit_code == 27
+    assert problem["type"] == "/errors/keyframe-approval-required"
+    assert "last-frame" in problem["detail"]
+    assert not (tmp_path / "repo" / "projects" / "cli-project" / "runs").exists()
