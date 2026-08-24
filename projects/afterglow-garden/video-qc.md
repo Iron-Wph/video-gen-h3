@@ -59,6 +59,19 @@
 - 物化后全链路预检：在 `FakeComfyAdapter` 下完成一次隔离渲染，首帧/尾帧顺序、两张完整 SHA-256、5 秒、768P 和 `first_last_frame` 均进入运行记录；fake 仅产生 31 字节标记，不连接 ComfyUI/H3。预检记录随后移出生产 run 发现目录，真实项目复核仍为 `awaiting_approval`、`run_id: null`；摘要见 `previews/transition-proof-v03/preflight.json`。
 - 风险重评：fake 只证明链路可执行，不证明运动质量。按 `cinematic-director` v2.0，SH01b 的精确半埋/松手结果为 A3，道具进入固定土壤为 I3，触发 Red override；因此当前不建议按 Amber 的“多次重做”预算直接生成。下一步必须在“一次性 Red 付费探针”与“先重构为不展示接触过程的镜头”之间重新选择。
 
+### SC01_SH01c · v06 遮挡切动作重构 · 零费用测试
+
+- 用户选择：2026-08-24 回复“1”，选择先重构镜头并做免费预演，不授权 H3 视频生成。
+- 生成方式：Codex 内建 `imagegen` 精确编辑，从已批准 SH01 v03 首帧派生；前两次单变量草稿分别因“背景软管消失”和“电芯仍在盆口外缘”被拒绝，最终候选为 `assets/candidates/AGLO_SC01_SH01_v06_kf-last.png`。
+- v06：1672×941 PNG；SHA-256 `1cf73b93badddfd66056b63da2ed8ef351422f0f7554e30ff689dda4a57b8fff`。右手仍以三指夹持唯一电芯进入盆口内部，前盆沿遮挡指尖接触点和电芯下部；土面闭合、无裂缝、无接触，胸腔全暗，垂落软管与背景保留。
+- 镜头设计：SH01c 只生成“持物从胸前移动到盆沿遮挡区”，不生成“压入土壤并松手”；切点上动作仍向左下继续，SH02 以 ECU 展示遮挡后已经半埋的结果并撤手。风险从 SH01b 的 Red override 降为 `Amber 7 = A2/P1/C0/D1/I2/Ct1`。
+- 精确切点预演：`previews/transition-proof-v05/v06-tail-1s_sh02-motion-5s-hardcut.mp4`；1 秒 v06 尾帧＋现有真实 SH02 前 5 秒，6.0 秒、144 帧、1344×768、24fps、H.264、无音轨；SHA-256 `d9c71f970f3115180a135db17e484eecd916a009764263b25edee2928d8bb195`。
+- 三拍故事板预演：`previews/transition-proof-v05/v06-three-beat-animatic_sh02-motion.mp4`；胸前起点 16 帧＋盆口上方中间态 12 帧＋盆沿遮挡态 8 帧＋真实 SH02 前 120 帧，6.5 秒、156 帧、无音轨；SHA-256 `4cece993679e9372587079b087e39ff4753e2b68681df27140e3627364def126`。前三拍是阶梯式 storyboard animatic，只证明 blocking/切点可读，不证明 H3 运动质量。
+- PRE Gate 1：P1 `5/5`、P2 `5/5`、P3 `5/5`、P4 `5/5`、P5 `4/5`，加权 `96/100`；P5 保留 1 分，因为真实 SH01c 尚未生成，切动作速度只能在成片后验证。
+- Gate 3 局部：Q1 `4/5`（道具状态变化被盆沿遮挡并由动作方向承接，但不是同一静态状态）；Q3 `5/5`（M-7 右→花盆左，手从画面右侧进入）；Q4 `4/5`（蓝灰环境/黄金暖光一致，WS→ECU 局部曝光变化保留）；Q6 `5/5`（三拍预演明确读为“把电芯送入盆中，下一镜已完成放置”）。Q2/Q5 与真实运动仍未证明，不计总分。
+- 本轮 H3 创建请求 0、ComfyUI queue 0、新生产 run 0；v06 当前哈希尚未获用户目视批准，旧 v04 批准不继承。全部来源、哈希和帧数见 `previews/transition-proof-v05/manifest.json`。
+- 审批守卫：`project validate` 通过 15 秒/3 镜头契约；`project next` 返回 `SC01_SH01c / needs_keyframe_approval / run_id:null / requires_cost_confirmation:false`。即使显式传入 `--fake --confirm-cost` 仍退出 27，错误 `/errors/keyframe-approval-required` 指向 `sh01-kf-last@1cf73b93badd`；未物化 `SC01_SH01c`、未创建 run。
+
 ## SC01_SH02 · v01
 
 - 用户费用批准：2026-08-24，明确要求“只生成 SH02，然后与 01 拼接”；只提交 SC01_SH02 一次。

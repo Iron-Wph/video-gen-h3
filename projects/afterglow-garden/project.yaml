@@ -21,7 +21,7 @@ continuity:
     - 同一枚六边形玻璃电芯、同一只右前盆沿有缺口的陶盆、同一株花在相邻镜头连续。
     - M-7 的胸腔从电芯离开后保持全暗；花开放后恰好有五片半透明乳白花瓣。
   state_ledger:
-    - SC01_SH01b 结束时电芯已半埋、右手三指悬停在上方且胸腔全暗；SC01_SH02 从完全相同的道具和手部状态开始。
+    - SC01_SH01c 结束时同一只右手仍夹持电芯进入盆口，手指接触点与电芯下部被前盆沿遮挡且胸腔全暗；SC01_SH02 从遮挡后已经完成的半埋结果开始，沿同一向左下动作方向继续撤手。
     - SC01_SH02 结束时右手完全清框且土下暖光停稳；SC01_SH03 以 M-7 坐在花盆右侧、花蕾仍闭合开始。
     - SC01_SH03 结束时土壤与电芯全暗，唯一暖光转移到五瓣花的花心。
 assets:
@@ -42,8 +42,8 @@ assets:
     purpose: composition
   - asset_id: sh01-kf-last
     kind: image
-    path: assets/candidates/AGLO_SC01_SH01_v04_kf-last.png
-    sha256: b8febfba0d7422d79df16a3355efba6fe773e255586155c945fef12d11747776
+    path: assets/candidates/AGLO_SC01_SH01_v06_kf-last.png
+    sha256: 1cf73b93badddfd66056b63da2ed8ef351422f0f7554e30ff689dda4a57b8fff
     purpose: composition
   - asset_id: sh02-kf-first
     kind: image
@@ -66,32 +66,32 @@ assets:
     sha256: 2e663afb6da557c391ec45db00a5e500f2981901428a3a1a54587caca6dbdde9
     purpose: composition
 shots:
-  - shot_id: SC01_SH01b
+  - shot_id: SC01_SH01c
     beat: M-7 把最后的电芯从胸口移向花盆，作出赠予的选择。
-    pivot: 电芯离开胸腔、进入土壤并被右手释放，选择已经不可逆。
-    story_function: 建立 M-7、花盆、唯一电芯的关系，并让牺牲成为可见动作。
+    pivot: 电芯与右手进入花盆前沿的遮挡区，放置动作越过可撤回点，下一镜用结果证明它已经入土。
+    story_function: 建立 M-7、花盆、唯一电芯的关系，并用切动作完成赠予而不要求模型生成精确土壤接触。
     cut_duration_seconds: 5
     generation_duration_seconds: 5
     trim_in_seconds: 0
     shot_size: WS
     camera_angle: 平视，机位距地 80 厘米，35mm 等效
     camera_behavior: fixed camera
-    primary_action: M-7 用一个连续放置动作把电芯从胸前送入土壤并松手，右手三指停在电芯上方约 2 厘米。
+    primary_action: M-7 用一个连续下移动作把仍由三指夹持的电芯从胸前送入盆口，直到手指接触点与电芯下部被前盆沿遮挡。
     start_state: M-7 跪在画面右侧，右手的唯一电芯位于胸腔前，花蕾闭合。
-    end_state: 电芯已半埋在花茎旁，右手三指张开悬停在上方约 2 厘米，空胸腔全暗，唯一暖光位于土下。
+    end_state: 同一右手仍夹持电芯位于盆口内部；前盆沿遮挡全部指尖接触点和电芯下部，土面未接触、未开裂；空胸腔全暗，唯一暖光从盆沿后露出。
     transition_to_next: hard_cut
     has_legible_face: true
     keyframe_asset_id: sh01-kf-first
-    script_path: shots/SC01_SH01b/script.yaml
+    script_path: shots/SC01_SH01c/script.yaml
     render:
       generation_mode: first_last_frame
       prompt: >-
         使用第一张图作为开场帧、第二张图作为收尾帧。两帧之间只发生一个连续动作：
-        M-7 的同一条右臂以均匀慢速向画面左下方伸出，同一只三指手用一个不中断的放置动作
-        把唯一电芯从胸前送到花茎旁、压入土壤至半埋并松开，三指在结尾前停在电芯上方约 2 厘米。
+        M-7 的同一条右臂以均匀慢速向画面左下方伸出，同一只三指手始终夹持唯一电芯，
+        把它从胸前送入花盆开口，精确结束在手指接触点与电芯下部被前盆沿遮挡的第二张图。
         相机全程固定；M-7 的头部、躯干、左臂、工具包、花盆、闭合花蕾、温室结构和蓝灰光线保持一致。
-        黄金暖光始终只跟随这一枚电芯，并在电芯半埋后只从土下照亮裂缝；胸腔始终全暗，
-        精确结束在第二张图的姿势、道具状态和构图。
+        黄金暖光始终只跟随这一枚电芯；胸腔始终全暗。镜头内不展示电芯接触土壤、不压入、不松手，
+        土面保持闭合、平整且无裂缝；只完成到第二张图的遮挡切点，不补演下一镜头的结果。
       first_frame_asset_id: sh01-kf-first
       last_frame_asset_id: sh01-kf-last
   - shot_id: SC01_SH02

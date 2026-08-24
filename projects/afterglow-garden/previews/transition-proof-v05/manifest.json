@@ -1,0 +1,57 @@
+{
+  "project_id": "afterglow-garden",
+  "shot_id": "SC01_SH01c",
+  "purpose": "zero-cost occlusion-cut previs from SH01c into the existing real SH02 clip",
+  "network_requests": 0,
+  "comfyui_prompt_submissions": 0,
+  "h3_create_requests": 0,
+  "sources": [
+    {
+      "role": "sh01c_first_frame",
+      "path": "../../assets/candidates/AGLO_SC01_SH01_v03_kf-first.png",
+      "sha256": "ff7abe1203a92f8b6ef586a3672a6e6a32b3e39618441b95337412db68ac1eea"
+    },
+    {
+      "role": "animatic_midpoint_only_not_a_video_input",
+      "path": "animatic-mid-cell-above-pot.png",
+      "sha256": "e99647e3dde06879fb042a0ca9c61f728efb610b567c84095e02eb73d185be53"
+    },
+    {
+      "role": "sh01c_last_frame_candidate",
+      "path": "../../assets/candidates/AGLO_SC01_SH01_v06_kf-last.png",
+      "sha256": "1cf73b93badddfd66056b63da2ed8ef351422f0f7554e30ff689dda4a57b8fff"
+    },
+    {
+      "role": "existing_real_sh02_clip_first_120_frames",
+      "path": "../../runs/1eb1524e-4dc7-4a67-b8d5-6d2ebb946526/sc01_sh02.mp4",
+      "sha256": "69d0d0c35b30125e1499f6e007bc64fa18d4e93edacda0a6ed490b263e7b5e9c"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "v06-tail-1s_sh02-motion-5s-hardcut.mp4",
+      "sha256": "d9c71f970f3115180a135db17e484eecd916a009764263b25edee2928d8bb195",
+      "construction": "24-frame hold of the v06 occluded tail, then the first 120 frames of the real SH02 clip",
+      "duration_seconds": 6.0,
+      "frames": 144,
+      "fps": 24,
+      "width": 1344,
+      "height": 768,
+      "audio": false,
+      "codec": "h264"
+    },
+    {
+      "path": "v06-three-beat-animatic_sh02-motion.mp4",
+      "sha256": "4cece993679e9372587079b087e39ff4753e2b68681df27140e3627364def126",
+      "construction": "16 frames first pose, 12 frames above-pot midpoint, 8 frames occluded tail, then the first 120 frames of the real SH02 clip",
+      "duration_seconds": 6.5,
+      "frames": 156,
+      "fps": 24,
+      "width": 1344,
+      "height": 768,
+      "audio": false,
+      "codec": "h264",
+      "disclaimer": "stepped storyboard animatic; it proves blocking and cut readability, not generated motion quality"
+    }
+  ]
+}
