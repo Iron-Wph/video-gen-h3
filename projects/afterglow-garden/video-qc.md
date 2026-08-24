@@ -57,6 +57,7 @@
 - 判断：端点和 SH02 的真实开头已经对齐，原先的 F7“电芯从手中跳到土里”不再存在于切点；尚未验证的是 H3 能否在 SH01b 内部完成一次连续“送入土壤并松手”。
 - 本轮 ComfyUI queue 0、H3 创建请求 0、新 run 0；v04 当前哈希随后已获素材批准，`SC01_SH01b` 已物化并停在独立费用闸门。
 - 物化后全链路预检：在 `FakeComfyAdapter` 下完成一次隔离渲染，首帧/尾帧顺序、两张完整 SHA-256、5 秒、768P 和 `first_last_frame` 均进入运行记录；fake 仅产生 31 字节标记，不连接 ComfyUI/H3。预检记录随后移出生产 run 发现目录，真实项目复核仍为 `awaiting_approval`、`run_id: null`；摘要见 `previews/transition-proof-v03/preflight.json`。
+- 风险重评：fake 只证明链路可执行，不证明运动质量。按 `cinematic-director` v2.0，SH01b 的精确半埋/松手结果为 A3，道具进入固定土壤为 I3，触发 Red override；因此当前不建议按 Amber 的“多次重做”预算直接生成。下一步必须在“一次性 Red 付费探针”与“先重构为不展示接触过程的镜头”之间重新选择。
 
 ## SC01_SH02 · v01
 
