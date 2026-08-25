@@ -4,13 +4,13 @@
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
-- 状态：阶段 A/B/C 已批准；SH01 v06 遮挡式尾帧当前哈希已于 2026-08-25 获素材批准，替代镜头 `SC01_SH01c` 已物化并停在独立的 5 秒 / 768P 视频费用闸门；尚未提交 H3，SH03 也未获费用批准。
+- 状态：阶段 A/B/C 已批准；`SC01_SH01c` 已在用户单镜头费用批准后成功生成并完成抽帧 QC，与现有 SH02 的 10 秒本地硬切预览已生成；等待用户观看确认，SH03 仍未获费用批准。
 - 目标：用一个 15 秒、3 镜头的原创科幻寓言，完整演练“Codex 剧本→角色/场景图→首尾帧→逐镜头批准→本地成片”。
 - 关联设计：`REQ-PROJECT-001`–`REQ-PROJECT-004`、`REQ-COST-001/002`、`REQ-ASSEMBLY-001/002`。
-- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；SH01/SH02 视频 v01 各一条；SH01＋SH02 本地硬切预览一条；已批准的 SH01c v06 尾帧、物化脚本、精确硬切证明和三拍故事板预演各一条。
+- 当前输出：`projects/afterglow-garden/director-plan.md`；`asset-prompts.md`；`keyframe-prompts.md`；`video-qc.md`；`project.yaml`；已批准的 M-7/温室素材各 1 张；SH01、SH02、SH03 首尾帧各 1 组；旧 SH01、替代 SH01c、SH02 视频各一条；旧/新两版 SH01→SH02 本地硬切预览；已批准的 SH01c v06 尾帧、物化脚本、精确切点证明和三拍故事板预演。
 - 阶段闸门：未批准导演方案前不生成图片；未批准图片当前哈希前不生成视频；每个镜头的费用授权独立。
-- 下一证据：向用户展示 `SC01_SH01c` 的模式、参考图顺序、提示词、风险和费用参数；只有收到该镜头的明确费用批准后才允许提交一次真实 H3 请求，且不自动重试。
-- 当前费用/网络证据：内建 `imagegen` 累计生成 18 张静态图（8 张当前素材/关键帧，10 张被修订稿或预演中间态取代）；H3 创建请求 2；ComfyUI queue 2；成功视频 2；自动重试 0。
+- 下一证据：用户观看 `SC01_SH01c` 单镜头与新 SH01c→SH02 硬切预览，确认动作质感和跳切是否可接受；未获新的明确费用批准前不生成 SH03，也不重试 SH01c。
+- 当前费用/网络证据：内建 `imagegen` 累计生成 18 张静态图（8 张当前素材/关键帧，10 张被修订稿或预演中间态取代）；H3 创建请求 3；ComfyUI queue 3；成功视频 3；自动重试 0。
 - 阶段 B 候选哈希：
   - `AGLO_CHAR-m7_v02_ref-body.png`：`3af4cfde129e04d9c95bfdd0b901981c7747848e03383377049a248650a48517`
   - `AGLO_LOC-greenhouse_v01_plate-wide.png`：`8d6089c7db5e3dad23f604a08281c22362cc73ce5691d5f0325fe2d6ec97cac6`
@@ -27,6 +27,7 @@
 - SH01b→真实 SH02 动态预演（2026-08-24）：1 秒 v04 尾帧保持＋现有 SH02 前 5 秒，输出 6.0 秒/144 帧/无音轨，SHA-256 `053ebc17a9101011066a24c59b77b5e681f9613c7f9ab3fe2ee05806659efd4f`；实际 SH02 第 1 帧保持半埋电芯、三指悬停与土下暖光，局部 Gate 3 的 Q1/Q3/Q6 为 5/5、Q4 为 4/5；H3/queue/run 新增均为 0。
 - SH01b 物化后 fake 全链路预检（2026-08-24）：首尾帧顺序、两张当前哈希、5 秒、768P 和 `first_last_frame` 均通过；fake 不连接 ComfyUI/H3，临时记录已移出生产 run 发现目录，真实项目保持 `awaiting_approval`、`run_id: null`。
 - SH01c v06 遮挡切动作测试（2026-08-24–25）：用户选择重构；尾帧把仍夹持的电芯置于盆口内部并由前盆沿遮挡，土面无接触，风险降为 Amber 7。精确切点预演 6.0 秒/144 帧，SHA-256 `d9c71f970f3115180a135db17e484eecd916a009764263b25edee2928d8bb195`；三拍故事板预演 6.5 秒/156 帧，SHA-256 `4cece993679e9372587079b087e39ff4753e2b68681df27140e3627364def126`。审批前 fake+confirm 守卫退出 27 且未物化/未建 run；2026-08-25 当前 v06 哈希获素材批准后，`SC01_SH01c` 已物化并进入 `awaiting_approval`，仍无新 H3/queue/run。
+- SH01c 付费生成与新拼接预览（2026-08-25）：用户在 5 秒 / 768P / 首尾帧费用闸门后回复“批准”，只提交一次。run `6dfdeada-df55-43e2-9381-9796fe2721f7`、prompt `69f02a61-bdf3-4bc2-bd29-34f25226fb8f` 成功，耗时 88.19175 秒，无重试；视频 SHA-256 `367367cfbf88ae23b2c133235f3585725a8f9f668d05b2676b9855b77291f121`。与 SH02 本地硬切预览为 10.0 秒/240 帧，SHA-256 `6ffd02e87f4ad636cda7d1b04e73a6ce0e86191c46d0da9ad80b4920d337df82`；拼接网络请求 0。
 - 阶段 C 零费用证据（2026-08-23）：
   - `project validate` 通过：15 秒、3 镜头、每镜头 5 秒，项目 schema 有效。
   - `approvals.jsonl` 由 CLI 写入 6 条 `EVT:asset_approved`，逐条绑定上述 asset_id + SHA-256。
