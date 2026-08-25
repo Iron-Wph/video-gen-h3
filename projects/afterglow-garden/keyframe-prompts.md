@@ -2,7 +2,7 @@
 
 > 生成方式：Codex 内建 `imagegen`，seed 不可用，记录为 `null`。
 > 输入锁：`AGLO_CHAR-m7_v02_ref-body` 与 `AGLO_LOC-greenhouse_v01_plate-wide` 已批准。
-> 状态：五张未变化关键帧继续按 asset_id + SHA-256 绑定批准；SH01 遮挡式新尾帧 v06 等待用户目视批准，v04 的旧批准不继承。
+> 状态：六张当前关键帧均已按 asset_id + SHA-256 绑定批准；SH01 遮挡式尾帧 v06 于 2026-08-25 获素材批准，v04 的旧批准未被继承。
 > H3 创建请求：0；ComfyUI queue：0；视频生成：0。
 
 ## 公共不可变字符串
@@ -36,7 +36,7 @@ AGLO_SC01_SH01 kf-first. Wide shot, eye level, camera height 80 cm, 35mm equival
 Derive from the approved SH01 v03 first frame. Preserve the robot, pot, closed bud, dangling pale hose, greenhouse, floor reflections, camera, 35mm perspective, framing, palette and blue-grey daylight. Change only the connected right arm, same three-finger hand and single glowing cell: the right arm extends toward frame-left while the three fingers keep holding the cell; the hand and cell enter the flowerpot opening and stop behind the near/front rim. The opaque front rim occludes all finger-to-cell contact and the lower 60–70% of the cell; only its upper facet and a narrow amber glow remain visible inside the pot. The cell has not touched soil; soil stays closed, level and uncracked. The chest is black. Exactly one natural right shoulder, upper arm, elbow, forearm, wrist, three-finger hand and cell. No reframing, duplicate limb/joint/cell, telescoping arm, extra finger, soil contact, open flower, second warm light, text or watermark.
 ```
 
-修订链：v03a 完成电芯终点但右臂伸缩；v03 last 修回单上臂/单肘/单前臂；v04 把端点改为已释放半埋状态，但使单镜头必须生成 Red 接触动作。用户选择重构后，v05 系列依次验证“盆沿遮挡”与“盆口内部位置”；v06 从批准首帧派生并把同一只手和电芯停在盆口内部、由前盆沿遮挡。v06 等待批准，v04 的批准不继承。
+修订链：v03a 完成电芯终点但右臂伸缩；v03 last 修回单上臂/单肘/单前臂；v04 把端点改为已释放半埋状态，但使单镜头必须生成 Red 接触动作。用户选择重构后，v05 系列依次验证“盆沿遮挡”与“盆口内部位置”；v06 从批准首帧派生并把同一只手和电芯停在盆口内部、由前盆沿遮挡。v06 当前哈希已于 2026-08-25 获素材批准，v04 的批准未被继承。
 
 ## SH02 · 承担
 
@@ -88,4 +88,4 @@ Derive from SH03 v02 first; do not regenerate M-7, the pot or greenhouse. Change
 - SH02：首帧三指可数；尾帧手部完全清框；电芯/土壤/盆沿缺口/光源一致，通过。
 - SH03：M-7 身份与坐姿一致；首帧土下暖光、尾帧五瓣花心暖光；胸腔始终全暗，通过。
 - 三组均为 1672×941 PNG，接近原生 16:9，高于 768P 输入需求；无文字、水印、人类、第二机器人、第二花盆或第二电芯。
-- 六张当前 SHA-256 已写入 `project.yaml`；SH01 v06 新哈希尚无 `EVT:asset_approved`，v04 的旧批准已按设计失效。静态批准仍不授权任何 H3 请求。
+- 六张当前 SHA-256 已写入 `project.yaml` 且均有对应 `EVT:asset_approved`；SH01 v06 的事件绑定当前哈希，v04 的旧批准已按设计失效。静态批准仍不授权任何 H3 请求。

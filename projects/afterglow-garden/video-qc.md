@@ -69,8 +69,8 @@
 - 三拍故事板预演：`previews/transition-proof-v05/v06-three-beat-animatic_sh02-motion.mp4`；胸前起点 16 帧＋盆口上方中间态 12 帧＋盆沿遮挡态 8 帧＋真实 SH02 前 120 帧，6.5 秒、156 帧、无音轨；SHA-256 `4cece993679e9372587079b087e39ff4753e2b68681df27140e3627364def126`。前三拍是阶梯式 storyboard animatic，只证明 blocking/切点可读，不证明 H3 运动质量。
 - PRE Gate 1：P1 `5/5`、P2 `5/5`、P3 `5/5`、P4 `5/5`、P5 `4/5`，加权 `96/100`；P5 保留 1 分，因为真实 SH01c 尚未生成，切动作速度只能在成片后验证。
 - Gate 3 局部：Q1 `4/5`（道具状态变化被盆沿遮挡并由动作方向承接，但不是同一静态状态）；Q3 `5/5`（M-7 右→花盆左，手从画面右侧进入）；Q4 `4/5`（蓝灰环境/黄金暖光一致，WS→ECU 局部曝光变化保留）；Q6 `5/5`（三拍预演明确读为“把电芯送入盆中，下一镜已完成放置”）。Q2/Q5 与真实运动仍未证明，不计总分。
-- 本轮 H3 创建请求 0、ComfyUI queue 0、新生产 run 0；v06 当前哈希尚未获用户目视批准，旧 v04 批准不继承。全部来源、哈希和帧数见 `previews/transition-proof-v05/manifest.json`。
-- 审批守卫：`project validate` 通过 15 秒/3 镜头契约；`project next` 返回 `SC01_SH01c / needs_keyframe_approval / run_id:null / requires_cost_confirmation:false`。即使显式传入 `--fake --confirm-cost` 仍退出 27，错误 `/errors/keyframe-approval-required` 指向 `sh01-kf-last@1cf73b93badd`；未物化 `SC01_SH01c`、未创建 run。
+- 本轮 H3 创建请求 0、ComfyUI queue 0、新生产 run 0；v06 当前哈希已于 2026-08-25 获用户目视批准，旧 v04 批准未被继承。该批准只覆盖静态素材，不覆盖视频费用。全部来源、哈希和帧数见 `previews/transition-proof-v05/manifest.json`。
+- 审批守卫：素材批准前，`project next` 返回 `SC01_SH01c / needs_keyframe_approval / run_id:null / requires_cost_confirmation:false`，显式传入 `--fake --confirm-cost` 仍退出 27，错误 `/errors/keyframe-approval-required` 指向 `sh01-kf-last@1cf73b93badd`。素材批准后，`SC01_SH01c` 已物化为首尾帧脚本并停在 `awaiting_approval` 独立费用闸门；仍未创建 run 或提交 H3。
 
 ## SC01_SH02 · v01
 
