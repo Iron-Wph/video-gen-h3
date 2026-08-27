@@ -4,16 +4,17 @@
 
 ## WI-014 — 《影子》缺失模式真实冒烟测试
 
-- 状态：`text_to_video` 真实冒烟测试已通过；构图图当前哈希已批准，等待 `reference_to_video` 的独立付费批准。
+- 状态：已完成；`text_to_video` 与“图片＋视频＋音频” `reference_to_video` 真实冒烟测试均已通过。
 - 目标：用统一的 5 秒无脸、固定机位《影子》镜头，完成尚缺真实付费证据的 `text_to_video` 与“图片＋视频＋音频” `reference_to_video` 模式。
 - 关联设计：`REQ-MEDIA-001`–`REQ-MEDIA-004`；`REQ-COST-001/002`；`API-MEDIA-001`。
 - 当前输出：`projects/shadow-smoke/director-plan.md`；`script-t2v.yaml`；`script-r2v.yaml`；一张 1344×768 PNG；一段 2 秒 24fps H.264 MP4；一段 2 秒 48kHz WAV；可复现素材生成脚本。
 - 阶段闸门：先通过 schema、媒体、fake render 和真实节点无网络载荷验证；用户确认构图图当前哈希后，两个 5 秒视频各自单独费用批准，不自动重试或推进。
 - 当前素材哈希：构图图 `925fe6d3fc5e1925f63c5156490af4e54c760cfe9f3c3fb43b9ea435ed9b43b6`；运动视频 `95969f4bb4e4ecc008a32fdfae9d8fb4ff6e1883fd5306ee14db7a1255f8c54e`；节拍音频 `2a140defc9b80fab9b00074b69faa4cb22a40188fdd7aa050cbb266ab20cd620`。
 - 素材批准：用户于 2026-08-27 明确回复“批准”，已在 `projects/shadow-smoke/approvals.jsonl` 记录 `shadow-composition-v01` 与完整 SHA-256；该批准不授权付费视频提交。
-- 预检证据：两份 schema 校验通过；媒体为 2.000s/24fps H.264 与 2.000s/48kHz WAV；fake render 各成功一次；ComfyUI 探针的全部三模式节点和媒体加载节点均可用；真实节点载荷截取证明 `reference_video`/`reference_audio` 角色，`network_requests=0`；完整回归 `83 passed in 6.40s`，Ruff 和 `git diff --check` 通过。
+- 预检证据：两份 schema 校验通过；媒体为 2.000s/24fps H.264 与 2.000s/48kHz WAV；fake render 各成功一次；ComfyUI 探针的全部三模式节点和媒体加载节点均可用；真实节点载荷截取证明 `reference_video`/`reference_audio` 角色，`network_requests=0`；混合参考 staging 回归增加后完整套件 `84 passed in 5.74s`，Ruff 和 `git diff --check` 通过。
 - 真实 T2V 证据：用户于 2026-08-27 批准后只提交一次；run `859140d9-cd31-4094-96fb-0a3bf5d2fbb2`，prompt `271bcebc-6918-433f-bcff-fb060198e2fd`，MiniMax task `2092940391995293696`。轮询阶段遇到一次 TLS 连接重置，本地 run 标记失败；只查询原 task ID 后确认远端 `succeeded`并下载既有结果，未新建任务。产物 1344×768/24fps/5.175s/H.264+AAC，SHA-256 `355d7215362481db72860a4ba2472bae77fff5a5d318e5a0a34f1a0c267bc815`；抽帧 QC 通过，仅有前约 1 秒入画稍晚。
-- 当前费用/网络证据：H3 创建请求 1；ComfyUI queue 1；远端成功视频 1；自动重试 0；多参考付费请求 0。
+- 真实 R2V 证据：用户分别批准构图图和费用后，首次本地执行在 staging 阶段退出，`prompt_id=null`且 H3 创建请求 0。修复“图片上传先创建目录”的真实副作后，只提交一次远端任务；run `6188c623-01ae-4487-b743-5b947a7faeb5`，prompt `0b7d89f5-bbf8-4109-bef2-277377f3e86f`，MiniMax task `2092945504522358784`，158.335s 成功。产物 1344×768/24fps/5.175s/H.264+AAC，SHA-256 `df15ee2a0205a649589f395847feea76526a36ae4758d682d13aa1d0d78dc5e8`。画面复现构图，运动在前 2 秒从左到中央；输出音轨三个峰值与参考一致，前 2 秒归一化相关系数 `0.982931`。
+- 最终费用/网络证据：H3 创建请求 2（T2V 1，R2V 1）；ComfyUI queue 2；远端成功视频 2；自动重试 0。
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
