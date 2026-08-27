@@ -4,14 +4,15 @@
 
 ## WI-014 — 《影子》缺失模式真实冒烟测试
 
-- 状态：零费用预检已完成；等待构图图哈希确认和两个独立付费批准闸门。
+- 状态：`text_to_video` 真实冒烟测试已通过；等待构图图当前哈希确认和 `reference_to_video` 的独立付费批准。
 - 目标：用统一的 5 秒无脸、固定机位《影子》镜头，完成尚缺真实付费证据的 `text_to_video` 与“图片＋视频＋音频” `reference_to_video` 模式。
 - 关联设计：`REQ-MEDIA-001`–`REQ-MEDIA-004`；`REQ-COST-001/002`；`API-MEDIA-001`。
 - 当前输出：`projects/shadow-smoke/director-plan.md`；`script-t2v.yaml`；`script-r2v.yaml`；一张 1344×768 PNG；一段 2 秒 24fps H.264 MP4；一段 2 秒 48kHz WAV；可复现素材生成脚本。
 - 阶段闸门：先通过 schema、媒体、fake render 和真实节点无网络载荷验证；用户确认构图图当前哈希后，两个 5 秒视频各自单独费用批准，不自动重试或推进。
 - 当前素材哈希：构图图 `925fe6d3fc5e1925f63c5156490af4e54c760cfe9f3c3fb43b9ea435ed9b43b6`；运动视频 `95969f4bb4e4ecc008a32fdfae9d8fb4ff6e1883fd5306ee14db7a1255f8c54e`；节拍音频 `2a140defc9b80fab9b00074b69faa4cb22a40188fdd7aa050cbb266ab20cd620`。
 - 预检证据：两份 schema 校验通过；媒体为 2.000s/24fps H.264 与 2.000s/48kHz WAV；fake render 各成功一次；ComfyUI 探针的全部三模式节点和媒体加载节点均可用；真实节点载荷截取证明 `reference_video`/`reference_audio` 角色，`network_requests=0`；完整回归 `83 passed in 6.40s`，Ruff 和 `git diff --check` 通过。
-- 付费网络请求：0（当前阶段）。
+- 真实 T2V 证据：用户于 2026-08-27 批准后只提交一次；run `859140d9-cd31-4094-96fb-0a3bf5d2fbb2`，prompt `271bcebc-6918-433f-bcff-fb060198e2fd`，MiniMax task `2092940391995293696`。轮询阶段遇到一次 TLS 连接重置，本地 run 标记失败；只查询原 task ID 后确认远端 `succeeded`并下载既有结果，未新建任务。产物 1344×768/24fps/5.175s/H.264+AAC，SHA-256 `355d7215362481db72860a4ba2472bae77fff5a5d318e5a0a34f1a0c267bc815`；抽帧 QC 通过，仅有前约 1 秒入画稍晚。
+- 当前费用/网络证据：H3 创建请求 1；ComfyUI queue 1；远端成功视频 1；自动重试 0；多参考付费请求 0。
 
 ## WI-013 — 《余光》15 秒多镜头实际制作
 
