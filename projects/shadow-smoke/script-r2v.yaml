@@ -1,0 +1,33 @@
+schema_version: 3
+project_id: shadow-smoke
+title: 影子·图片视频音频多参考冒烟测试
+source_idea: 使用构图图、运动视频和脚步节拍音频，绑定同一个从左向中央减速的影子镜头。
+generation_mode: reference_to_video
+inputs:
+  reference_images:
+    - path: references/shadow-composition-v01.png
+      sha256: 925fe6d3fc5e1925f63c5156490af4e54c760cfe9f3c3fb43b9ea435ed9b43b6
+      purpose: composition
+  reference_videos:
+    - kind: video
+      path: references/shadow-motion-v01.mp4
+      sha256: 95969f4bb4e4ecc008a32fdfae9d8fb4ff6e1883fd5306ee14db7a1255f8c54e
+      purpose: motion
+  reference_audios:
+    - kind: audio
+      path: references/shadow-steps-v01.wav
+      sha256: 2a140defc9b80fab9b00074b69faa4cb22a40188fdd7aa050cbb266ab20cd620
+      purpose: timing
+prompt: >-
+  Image 1 只用于锁定构图、深色磨砂墙、中央暖色顶灯光池、模糊细长人影的视觉质感，
+  不要把图中人影的中央位置当作动作起点。Video 1 只用于锁定运动方向和速度曲线：
+  人影从画面左侧向中央平稳移动，后半段减速并在中央停住。Audio 1 只用于锁定时序：
+  三个柔和脚步脉冲分别对应三次位移节点，第三个脉冲后人影减速停住。
+  00:00-00:03.5，画面中只有一道人影从左向中央移动。00:03.5-00:04.5，人影平滑减速。
+  00:04.5-00:05，人影在顶灯下方中央保持静止。[固定镜头]中远景，平视，50mm 等效，
+  单一连续镜头。实体人物始终位于画外，墙面、顶灯、光色和构图始终稳定，画面中不出现文字或标识。
+duration_seconds: 5
+ratio: "16:9"
+resolution: 768P
+watermark: false
+output_name: shadow-r2v-multiref.mp4
