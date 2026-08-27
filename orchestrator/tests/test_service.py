@@ -4,6 +4,7 @@ import hashlib
 import json
 import uuid
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -195,6 +196,71 @@ async def test_reference_media_is_staged_wired_and_cleaned_after_success(
     assert adapter.last_workflow is not None
     classes = {node["class_type"] for node in adapter.last_workflow.values()}
     assert {"LoadVideo", "LoadAudio", "MiniMaxH3ReferenceToVideoNode"} <= classes
+    stage_root = tmp_path / ".runtime" / "ComfyUI" / "input" / "video_flow"
+    assert not list(stage_root.glob("test-project/*"))
+
+
+class FilesystemImageUploadAdapter(FakeComfyAdapter):
+    def __init__(self, repo_root: Path) -> None:
+        super().__init__()
+        self.repo_root = repo_root
+
+    async def upload_image(self, path: Path, *, project_id: str, run_id: str) -> str:
+        target = (
+            self.repo_root / ".runtime" / "ComfyUI" / "input" / "video_flow" / project_id / run_id
+        )
+        target.mkdir(parents=True, exist_ok=True)
+        (target / path.name).write_bytes(path.read_bytes())
+        return f"video_flow/{project_id}/{run_id}/{path.name}"
+
+
+async def test_reference_image_upload_shares_run_directory_with_staged_media(
+    tmp_path,
+    valid_script_data,
+    write_script,
+    make_video,
+):
+    script_path = write_script(valid_script_data)
+    image = script_path.parent / "composition.png"
+    image.write_bytes(b"composition-reference")
+    video = make_video(script_path.parent / "motion.mp4", duration=2.0, fps=24)
+    valid_script_data.update(
+        {
+            "schema_version": 3,
+            "generation_mode": "reference_to_video",
+            "prompt": "Image 1 locks composition. Video 1 controls motion.",
+            "inputs": {
+                "reference_images": [
+                    {
+                        "path": image.name,
+                        "sha256": hashlib.sha256(image.read_bytes()).hexdigest(),
+                        "purpose": "composition",
+                    }
+                ],
+                "reference_videos": [
+                    {
+                        "kind": "video",
+                        "path": video.name,
+                        "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                        "purpose": "motion",
+                    }
+                ],
+            },
+        }
+    )
+    adapter = FilesystemImageUploadAdapter(tmp_path)
+
+    store = await render_script(
+        write_script(valid_script_data),
+        adapter=adapter,
+        repo_root=tmp_path,
+        confirm_cost=True,
+    )
+
+    assert store.status is JobStatus.SUCCEEDED
+    assert adapter.last_workflow is not None
+    classes = {node["class_type"] for node in adapter.last_workflow.values()}
+    assert {"LoadImage", "LoadVideo", "MiniMaxH3ReferenceToVideoNode"} <= classes
     stage_root = tmp_path / ".runtime" / "ComfyUI" / "input" / "video_flow"
     assert not list(stage_root.glob("test-project/*"))
 

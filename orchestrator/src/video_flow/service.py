@@ -125,21 +125,24 @@ async def render_script(
 
         lock = paid_render_lock(repo_root, store.run_id) if enforce_paid_lock else nullcontext()
         with lock:
-            staged_dir: Path | None = None
-            uploaded_images: dict[str, str] = {}
-            for asset in script.image_assets():
-                local_path = resolve_image_asset(script_path, asset)
-                uploaded_images[asset.path] = await adapter.upload_image(
-                    local_path,
-                    project_id=script.project_id,
-                    run_id=store.run_id,
-                )
             staged_media, staged_dir = stage_script_media(
                 repo_root,
                 script_path,
                 script,
                 store.run_id,
             )
+            uploaded_images: dict[str, str] = {}
+            try:
+                for asset in script.image_assets():
+                    local_path = resolve_image_asset(script_path, asset)
+                    uploaded_images[asset.path] = await adapter.upload_image(
+                        local_path,
+                        project_id=script.project_id,
+                        run_id=store.run_id,
+                    )
+            except Exception:
+                cleanup_staged_media(staged_dir)
+                raise
             try:
                 workflow = build_workflow(
                     script,
